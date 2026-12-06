@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Везир Кибла</string>
+    <string name="qibla_angle_label">Кибла: %1$d°</string>
+    <string name="qibla_angle_unknown">Кибла: --°</string>
+    <string name="heading_angle_label">Компас: %1$d°</string>
+    <string name="sun_angle_label">Солнце: %1$d°</string>
+    <string name="distance_km">Расстояние: %1$.1f км</string>
+    <string name="distance_m">Расстояние: %1$d м</string>
+    <string name="distance_unknown">Расстояние: --</string>
+    <string name="status_waiting_location">Местоположение не задано. Ожидание или перетащите карту.</string>
+    <string name="status_manual_pin">Ручная метка (перетащите карту на вашу улицу)</string>
+    <string name="status_coarse_location">Примерное местоположение активно. Перетащите карту для точности.</string>
+    <string name="status_location_moved">Похоже, вы переехали — нажмите Мой район.</string>
+    <string name="status_no_compass">Датчик компаса не найден — ориентируйтесь по карте и Солнцу.</string>
+    <string name="status_compass_uncalibrated">Низкая точность компаса — опишите телефоном восьмёрку.</string>
+    <string name="status_offline_map">Карта офлайн — активен режим компаса и Солнца.</string>
+    <string name="status_aligned">Вы направлены на Киблу</string>
+    <string name="status_near_kaaba">Вы рядом с Каабой. На открытом месте её должно быть видно.</string>
+    <string name="status_permission_needed">Без разрешения перетащите карту вручную.</string>
+    <string name="onboarding_hint">Совет: перетащите карту на вашу улицу или поверните её в режиме По улице.</string>
+    <string name="btn_grant_permission">Разрешить гео</string>
+    <string name="btn_recenter">Мой район</string>
+    <string name="btn_street_align">По улице</string>
+    <string name="btn_reset_north">Север</string>
+    <string name="btn_dismiss">Понятно</string>
+    <string name="map_attribution">© OpenStreetMap</string>
+</resources>

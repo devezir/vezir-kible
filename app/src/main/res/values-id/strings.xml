@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vezir Kiblat</string>
+    <string name="qibla_angle_label">Kiblat: %1$d°</string>
+    <string name="qibla_angle_unknown">Kiblat: --°</string>
+    <string name="heading_angle_label">Kompas: %1$d°</string>
+    <string name="sun_angle_label">Matahari: %1$d°</string>
+    <string name="distance_km">Jarak: %1$.1f km</string>
+    <string name="distance_m">Jarak: %1$d m</string>
+    <string name="distance_unknown">Jarak: --</string>
+    <string name="status_waiting_location">Lokasi belum diatur. Menunggu lokasi perkiraan atau geser peta.</string>
+    <string name="status_manual_pin">Pin manual aktif (geser peta ke jalan Anda)</string>
+    <string name="status_coarse_location">Lokasi perkiraan aktif. Geser peta untuk mencocokkan jalan.</string>
+    <string name="status_location_moved">Lokasi Anda tampak berubah — ketuk Area Saya.</string>
+    <string name="status_no_compass">Sensor kompas tidak ada — gunakan peta jalan dan arah Matahari.</string>
+    <string name="status_compass_uncalibrated">Akurasi kompas rendah — gerakkan ponsel membentuk angka 8.</string>
+    <string name="status_offline_map">Peta offline — mode kompas dan Matahari aktif.</string>
+    <string name="status_aligned">Sudah sejajar dengan arah Kiblat</string>
+    <string name="status_near_kaaba">Anda berada di area Ka\'bah. Di ruang terbuka, Anda seharusnya dapat melihat Ka\'bah.</string>
+    <string name="status_permission_needed">Tanpa izin lokasi, geser peta secara manual.</string>
+    <string name="onboarding_hint">Tips: Geser peta ke jalan Anda, atau gunakan Luruskan Jalan untuk memutar peta.</string>
+    <string name="btn_grant_permission">Izinkan Lokasi</string>
+    <string name="btn_recenter">Area Saya</string>
+    <string name="btn_street_align">Luruskan Jalan</string>
+    <string name="btn_reset_north">Reset Utara</string>
+    <string name="btn_dismiss">Mengerti</string>
+    <string name="map_attribution">© OpenStreetMap</string>
+</resources>

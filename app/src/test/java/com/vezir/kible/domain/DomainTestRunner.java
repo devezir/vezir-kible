@@ -2,6 +2,7 @@ package com.vezir.kible.domain;
 
 import com.vezir.kible.domain.model.GeoPoint;
 import com.vezir.kible.domain.model.QiblaResult;
+import com.vezir.kible.domain.model.SolarPosition;
 
 /**
  * Zero-dependency unit test runner for the pure Java domain layer.
@@ -18,6 +19,7 @@ public final class DomainTestRunner {
         testShortestAngleDelta();
         testTileMathRoundTrip();
         testLowPassFilterWrapAround();
+        testSolarAzimuthNoonAndNight();
         System.out.println("ALL DOMAIN TESTS PASSED (" + passed + " assertions)");
     }
 
@@ -41,10 +43,9 @@ public final class DomainTestRunner {
     }
 
     private static void testNearKaaba() {
-        // ~200m south of Kaaba
-        QiblaResult res = QiblaCalculator.calculate(new GeoPoint(21.4207, 39.8262));
-        assertTrue("Near Kaaba flag should be true", res.nearKaaba);
-        assertRange("Near Kaaba distance m", res.distanceMeters, 150.0, 250.0);
+        QiblaResult res = QiblaCalculator.calculate(new GeoPoint(21.4150, 39.8262));
+        assertTrue("Near Kaaba flag should be true within 1500m", res.nearKaaba);
+        assertRange("Near Kaaba distance m", res.distanceMeters, 700.0, 950.0);
         assertRange("South of Kaaba bearing ~North", res.bearingDegrees, -1.0, 1.0);
     }
 
@@ -68,6 +69,18 @@ public final class DomainTestRunner {
         filter.filterAngle(355f);
         float next = filter.filterAngle(5f);
         assertRange("Filter wrap across 0/360", next, 0.0, 1.0);
+    }
+
+    private static void testSolarAzimuthNoonAndNight() {
+        // 2026-06-21T10:04:00Z -> ~13:04 TRT (solar noon in Istanbul, 28.9784E)
+        long noonUtcMillis = 1782036240000L;
+        SolarPosition noon = SolarCalculator.calculate(new GeoPoint(41.0082, 28.9784), noonUtcMillis);
+        assertTrue("Sun is above horizon at noon", noon.isDaylight());
+        assertRange("Noon sun azimuth near South (~180)", noon.azimuthDegrees, 155.0, 205.0);
+
+        // 12 hours later -> midnight in Istanbul
+        SolarPosition night = SolarCalculator.calculate(new GeoPoint(41.0082, 28.9784), noonUtcMillis + 43200000L);
+        assertTrue("Sun is below horizon at midnight", !night.isDaylight());
     }
 
     private static void assertRange(String name, double actual, double min, double max) {

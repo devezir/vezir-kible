@@ -19,8 +19,11 @@ $classes = "$out\classes"
 $dexOut = "$out\dex"
 $unsignedApk = "$out\vezir-kible-unsigned.apk"
 $alignedApk = "$out\vezir-kible-aligned.apk"
-$signedApk = "$out\vezir-kible-debug.apk"
-$keystore = "$out\debug.keystore"
+$signedApk = "$out\vezir-kible-v1.1.0.apk"
+
+$keystoreDir = "$env:USERPROFILE\.vezir-kible"
+$keystore = if ($env:VEZIR_KEYSTORE) { $env:VEZIR_KEYSTORE } else { "$keystoreDir\vezir-kible.keystore" }
+if (!(Test-Path $keystoreDir)) { New-Item -ItemType Directory -Path $keystoreDir -Force | Out-Null }
 
 if (Test-Path $out) { Remove-Item $out -Recurse -Force }
 New-Item -ItemType Directory -Path $genJava, $classes, $dexOut | Out-Null
@@ -60,12 +63,12 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if (!(Test-Path $keystore)) {
     $prevPref = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
-    & keytool -genkeypair -keystore $keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" 2>$null
+    & keytool -genkeypair -keystore $keystore -storepass android -alias vezirkible -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Vezir Kible,O=Vezir,C=TR" 2>$null
     $ErrorActionPreference = $prevPref
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 
-& $apksigner sign --ks $keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out $signedApk $alignedApk
+& $apksigner sign --ks $keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias vezirkible --out $signedApk $alignedApk
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $sizeKb = [Math]::Round((Get-Item $signedApk).Length / 1024.0, 1)

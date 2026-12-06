@@ -1,19 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">وزير القبلة</string>
-    <string name="qibla_angle_label">زاوية القبلة: %1$d°</string>
+    <string name="qibla_angle_label">القبلة: %1$d°</string>
+    <string name="qibla_angle_unknown">القبلة: --°</string>
     <string name="heading_angle_label">البوصلة: %1$d°</string>
+    <string name="sun_angle_label">الشمس: %1$d°</string>
     <string name="distance_km">المسافة: %1$.1f كم</string>
     <string name="distance_m">المسافة: %1$d م</string>
-    <string name="status_waiting_location">في انتظار الموقع التقريبي… اسحب الخريطة لتحديد موقعك.</string>
+    <string name="distance_unknown">المسافة: --</string>
+    <string name="status_waiting_location">لم يُحدد الموقع. في انتظار الموقع التقريبي أو اسحب الخريطة.</string>
     <string name="status_manual_pin">تحديد يدوي (اسحب الخريطة للمطابقة مع الشارع)</string>
-    <string name="status_coarse_location">الموقع التقريبي نشط. يمكنك سحب الخريطة لضبط الموقع بدقة.</string>
-    <string name="status_no_compass">لا يوجد مستشعر بوصلة — استخدم خريطة الشوارع للمحاذاة بصرياً.</string>
+    <string name="status_coarse_location">الموقع التقريبي نشط. اسحب الخريطة لضبط موقعك.</string>
+    <string name="status_location_moved">يبدو أن موقعك تغير — اضغط موقعي للتحديث.</string>
+    <string name="status_no_compass">لا يوجد مستشعر بوصلة — استخدم الخريطة واتجاه الشمس.</string>
+    <string name="status_compass_uncalibrated">دقة البوصلة منخفضة أو يوجد تشويش مغناطيسي — حرك الهاتف بشكل رقم 8.</string>
+    <string name="status_offline_map">الخريطة غير متصلة — وضع البوصلة والشمس نشط.</string>
     <string name="status_aligned">أنت متجه نحو القبلة</string>
-    <string name="status_near_kaaba">أنت قريب جداً من الكعبة (~%1$d م). إذا كنت في مكان مفتوح يفترض أن تتمكن من رؤية الكعبة أو المسجد الحرام.</string>
-    <string name="status_permission_needed">بدون إذن الموقع التقريبي، يمكنك سحب الخريطة يدوياً لتحديد موقعك.</string>
+    <string name="status_near_kaaba">أنت في منطقة الكعبة. إذا كنت في مكان مفتوح يفترض أن تتمكن من رؤية الكعبة أو المسجد الحرام.</string>
+    <string name="status_permission_needed">بدون إذن الموقع، اسحب الخريطة يدوياً لتحديد مكانك.</string>
+    <string name="onboarding_hint">نصيحة: اسحب الخريطة لوضع المؤشر على شارعك، أو فعّل محاذاة الشارع لتدوير الخريطة.</string>
     <string name="btn_grant_permission">السماح بالموقع</string>
     <string name="btn_recenter">موقعي</string>
+    <string name="btn_street_align">محاذاة الشارع</string>
+    <string name="btn_reset_north">إعادة للشمال</string>
+    <string name="btn_dismiss">حسناً</string>
     <string name="btn_zoom_in">+</string>
     <string name="btn_zoom_out">−</string>
     <string name="map_attribution">© OpenStreetMap</string>

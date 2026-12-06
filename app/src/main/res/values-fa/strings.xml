@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">وزیر قبله</string>
+    <string name="qibla_angle_label">قبله: %1$d°</string>
+    <string name="qibla_angle_unknown">قبله: --°</string>
+    <string name="heading_angle_label">قطب‌نما: %1$d°</string>
+    <string name="sun_angle_label">خورشید: %1$d°</string>
+    <string name="distance_km">فاصله: %1$.1f کیلومتر</string>
+    <string name="distance_m">فاصله: %1$d متر</string>
+    <string name="distance_unknown">فاصله: --</string>
+    <string name="status_waiting_location">مکان تعیین نشده است. در انتظار مکان تقریبی یا نقشه را بکشید.</string>
+    <string name="status_manual_pin">مکان دستی فعال است (نقشه را روی خیابان خود بکشید)</string>
+    <string name="status_coarse_location">مکان تقریبی فعال است. برای دقت بیشتر نقشه را بکشید.</string>
+    <string name="status_location_moved">به نظر می‌رسد مکان شما تغییر کرده است — مکان من را بزنید.</string>
+    <string name="status_no_compass">حسگر قطب‌نما یافت نشد — با نقشه و جهت خورشید هم‌راستا کنید.</string>
+    <string name="status_compass_uncalibrated">دقت قطب‌نما کم است — گوشی را به شکل ۸ حرکت دهید.</string>
+    <string name="status_offline_map">نقشه آفلاین است — حالت قطب‌نما و خورشید فعال است.</string>
+    <string name="status_aligned">در جهت قبله قرار دارید</string>
+    <string name="status_near_kaaba">شما در محدوده کعبه هستید. در فضای باز باید کعبه را ببینید.</string>
+    <string name="status_permission_needed">بدون دسترسی مکان، نقشه را به صورت دستی بکشید.</string>
+    <string name="onboarding_hint">نکته: نقشه را بکشید تا مکان روی خیابان شما قرار گیرد یا از هم‌راستایی خیابان استفاده کنید.</string>
+    <string name="btn_grant_permission">اجازه مکان</string>
+    <string name="btn_recenter">مکان من</string>
+    <string name="btn_street_align">هم‌راستایی خیابان</string>
+    <string name="btn_reset_north">شمال</string>
+    <string name="btn_dismiss">باشه</string>
+    <string name="map_attribution">© OpenStreetMap</string>
+</resources>

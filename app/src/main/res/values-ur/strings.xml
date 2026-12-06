@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">وزیر قبلہ</string>
+    <string name="qibla_angle_label">قبلہ: %1$d°</string>
+    <string name="qibla_angle_unknown">قبلہ: --°</string>
+    <string name="heading_angle_label">قطب نما: %1$d°</string>
+    <string name="sun_angle_label">سورج: %1$d°</string>
+    <string name="distance_km">فاصلہ: %1$.1f کلومیٹر</string>
+    <string name="distance_m">فاصلہ: %1$d میٹر</string>
+    <string name="distance_unknown">فاصلہ: --</string>
+    <string name="status_waiting_location">مقام مقرر نہیں۔ تخمینی مقام کا انتظار یا نقشہ کھینچیں۔</string>
+    <string name="status_manual_pin">دستی پن فعال ہے (اپنی گلی پر نقشہ کھینچیں)</string>
+    <string name="status_coarse_location">تخمینی مقام فعال ہے۔ درست گلی کے لیے نقشہ کھینچیں۔</string>
+    <string name="status_location_moved">آپ کا علاقہ تبدیل ہو گیا ہے — میرا علاقہ دبائیں۔</string>
+    <string name="status_no_compass">قطب نما سینسر نہیں ملا — نقشے اور سورج کی سمت استعمال کریں۔</string>
+    <string name="status_compass_uncalibrated">قطب نما کی درستگی کم ہے — 8 کی شکل میں گھمائیں۔</string>
+    <string name="status_offline_map">نقشہ آف لائن ہے — قطب نما اور سورج موڈ فعال ہے۔</string>
+    <string name="status_aligned">آپ قبلہ کی سمت میں ہیں</string>
+    <string name="status_near_kaaba">آپ کعبہ کے قریب ہیں۔ کھلی جگہ پر کعبہ نظر آنا چاہیے۔</string>
+    <string name="status_permission_needed">اجازت کے بغیر دستی طور پر نقشہ کھینچیں۔</string>
+    <string name="onboarding_hint">مشورہ: اپنی گلی پر پن لگانے کے لیے نقشہ کھینچیں یا اسٹریٹ الائن استعمال کریں۔</string>
+    <string name="btn_grant_permission">مقام کی اجازت دیں</string>
+    <string name="btn_recenter">میرا علاقہ</string>
+    <string name="btn_street_align">اسٹریٹ الائن</string>
+    <string name="btn_reset_north">شمال</string>
+    <string name="btn_dismiss">ٹھیک ہے</string>
+    <string name="map_attribution">© OpenStreetMap</string>
+</resources>

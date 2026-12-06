@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vezir Qibla</string>
+    <string name="qibla_angle_label">Qibla: %1$d°</string>
+    <string name="qibla_angle_unknown">Qibla: --°</string>
+    <string name="heading_angle_label">Kompass: %1$d°</string>
+    <string name="sun_angle_label">Sonne: %1$d°</string>
+    <string name="distance_km">Entfernung: %1$.1f km</string>
+    <string name="distance_m">Entfernung: %1$d m</string>
+    <string name="distance_unknown">Entfernung: --</string>
+    <string name="status_waiting_location">Standort nicht festgelegt. Warte auf ungefähren Standort oder Karte ziehen.</string>
+    <string name="status_manual_pin">Manueller Pin aktiv (Karte ziehen zum Ausrichten)</string>
+    <string name="status_coarse_location">Ungefährer Standort aktiv. Karte ziehen für genaue Straße.</string>
+    <string name="status_location_moved">Standort scheint geändert — Mein Bereich zum Aktualisieren tippen.</string>
+    <string name="status_no_compass">Kein Kompasssensor — Straßenkarte und Sonnenrichtung nutzen.</string>
+    <string name="status_compass_uncalibrated">Kompassgenauigkeit niedrig — in Form einer 8 bewegen.</string>
+    <string name="status_offline_map">Karte offline — Kompass- und Sonnenmodus aktiv.</string>
+    <string name="status_aligned">In Qibla-Richtung ausgerichtet</string>
+    <string name="status_near_kaaba">Sie sind in der Nähe der Kaaba. Im Freien sollten Sie die Kaaba sehen können.</string>
+    <string name="status_permission_needed">Ohne Standortberechtigung Karte manuell verschieben.</string>
+    <string name="onboarding_hint">Tipp: Ziehen Sie die Karte auf Ihre Straße oder nutzen Sie Straßenausrichtung.</string>
+    <string name="btn_grant_permission">Standort erlauben</string>
+    <string name="btn_recenter">Mein Bereich</string>
+    <string name="btn_street_align">Straßenausrichtung</string>
+    <string name="btn_reset_north">Nord zurücksetzen</string>
+    <string name="btn_dismiss">Verstanden</string>
+    <string name="map_attribution">© OpenStreetMap</string>
+</resources>

@@ -9,7 +9,7 @@ import com.vezir.kible.domain.model.QiblaResult;
 public final class QiblaCalculator {
 
     public static final GeoPoint KAABA = new GeoPoint(21.422487, 39.826206);
-    public static final double NEAR_KAABA_THRESHOLD_METERS = 500.0;
+    public static final double NEAR_KAABA_THRESHOLD_METERS = 1500.0;
     private static final double EARTH_RADIUS_METERS = 6371000.0;
 
     private QiblaCalculator() {

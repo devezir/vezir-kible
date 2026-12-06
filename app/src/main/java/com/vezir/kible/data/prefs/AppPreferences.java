@@ -2,12 +2,14 @@ package com.vezir.kible.data.prefs;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 
 import com.vezir.kible.domain.TileMath;
 import com.vezir.kible.domain.model.GeoPoint;
 
 /**
- * Lightweight SharedPreferences wrapper for persisting last position, manual pin state, and zoom.
+ * Lightweight SharedPreferences wrapper using async apply() on API 9+
+ * and explicit null when no location has been determined yet.
  */
 public final class AppPreferences {
 
@@ -17,11 +19,11 @@ public final class AppPreferences {
     private static final String KEY_ZOOM = "zoom";
     private static final String KEY_MANUAL = "manual_pin";
     private static final String KEY_HAS_POS = "has_pos";
+    private static final String KEY_ONBOARDING_DONE = "onboarding_done";
 
-    // Default fallback: Istanbul center before first location fix
-    private static final double DEFAULT_LAT = 41.0082;
-    private static final double DEFAULT_LON = 28.9784;
-    private static final int DEFAULT_ZOOM = 15;
+    public static final GeoPoint NEUTRAL_MAP_CENTER = new GeoPoint(28.0, 35.0);
+    public static final int DEFAULT_ZOOM_WITH_POS = 15;
+    public static final int DEFAULT_ZOOM_NEUTRAL = 4;
 
     private final SharedPreferences prefs;
 
@@ -37,29 +39,53 @@ public final class AppPreferences {
         return prefs.getBoolean(KEY_MANUAL, false);
     }
 
-    public GeoPoint getPosition() {
+    public GeoPoint getSavedPositionOrNull() {
         if (!hasSavedPosition()) {
-            return new GeoPoint(DEFAULT_LAT, DEFAULT_LON);
+            return null;
         }
-        double lat = Double.longBitsToDouble(prefs.getLong(KEY_LAT, Double.doubleToRawLongBits(DEFAULT_LAT)));
-        double lon = Double.longBitsToDouble(prefs.getLong(KEY_LON, Double.doubleToRawLongBits(DEFAULT_LON)));
+        double lat = Double.longBitsToDouble(prefs.getLong(KEY_LAT, 0L));
+        double lon = Double.longBitsToDouble(prefs.getLong(KEY_LON, 0L));
         return new GeoPoint(lat, lon);
     }
 
     public int getZoom() {
-        return TileMath.clampZoom(prefs.getInt(KEY_ZOOM, DEFAULT_ZOOM));
+        int fallback = hasSavedPosition() ? DEFAULT_ZOOM_WITH_POS : DEFAULT_ZOOM_NEUTRAL;
+        return TileMath.clampZoom(prefs.getInt(KEY_ZOOM, fallback));
     }
 
     public void savePosition(GeoPoint point, boolean manual) {
-        prefs.edit()
+        if (point == null) return;
+        SharedPreferences.Editor editor = prefs.edit()
                 .putBoolean(KEY_HAS_POS, true)
                 .putBoolean(KEY_MANUAL, manual)
                 .putLong(KEY_LAT, Double.doubleToRawLongBits(point.latitude))
-                .putLong(KEY_LON, Double.doubleToRawLongBits(point.longitude))
-                .commit();
+                .putLong(KEY_LON, Double.doubleToRawLongBits(point.longitude));
+        saveEditor(editor);
     }
 
     public void saveZoom(int zoom) {
-        prefs.edit().putInt(KEY_ZOOM, TileMath.clampZoom(zoom)).commit();
+        saveEditor(prefs.edit().putInt(KEY_ZOOM, TileMath.clampZoom(zoom)));
+    }
+
+    public boolean isOnboardingDismissed() {
+        return prefs.getBoolean(KEY_ONBOARDING_DONE, false);
+    }
+
+    public void setOnboardingDismissed() {
+        saveEditor(prefs.edit().putBoolean(KEY_ONBOARDING_DONE, true));
+    }
+
+    private static void saveEditor(SharedPreferences.Editor editor) {
+        if (Build.VERSION.SDK_INT >= 9) {
+            Api9.apply(editor);
+        } else {
+            editor.commit();
+        }
+    }
+
+    private static final class Api9 {
+        static void apply(SharedPreferences.Editor editor) {
+            editor.apply();
+        }
     }
 }

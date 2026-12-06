@@ -1,19 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Vezir Kıble</string>
-    <string name="qibla_angle_label">Kıble Açısı: %1$d°</string>
+    <string name="qibla_angle_label">Kıble: %1$d°</string>
+    <string name="qibla_angle_unknown">Kıble: --°</string>
     <string name="heading_angle_label">Pusula: %1$d°</string>
+    <string name="sun_angle_label">Güneş: %1$d°</string>
     <string name="distance_km">Mesafe: %1$.1f km</string>
     <string name="distance_m">Mesafe: %1$d m</string>
-    <string name="status_waiting_location">Yaklaşık konum bekleniyor… Haritayı kaydırarak konumunuzu seçebilirsiniz.</string>
-    <string name="status_manual_pin">Manuel konum seçildi (haritayı sürükleyerek ayarlayın)</string>
+    <string name="distance_unknown">Mesafe: --</string>
+    <string name="status_waiting_location">Konum belirlenmedi. Yaklaşık konum bekleniyor veya haritayı sürükleyerek yerinizi seçin.</string>
+    <string name="status_manual_pin">Manuel pin aktif (sokak hizası için haritayı sürükleyin)</string>
     <string name="status_coarse_location">Yaklaşık konum aktif. Sokak hizası için haritayı sürükleyebilirsiniz.</string>
-    <string name="status_no_compass">Pusula sensörü bulunamadı — harita altlığı ile sokaklara göre hizalayın.</string>
+    <string name="status_location_moved">Konumunuz değişmiş görünüyor — güncellemek için Konuma Dön\'e dokunun.</string>
+    <string name="status_no_compass">Pusula sensörü bulunamadı — harita altlığı ve Güneş yönüyle hizalayın.</string>
+    <string name="status_compass_uncalibrated">Pusula kalibrasyonu düşük veya manyetik parazit var — 8 çizerek kalibre edin.</string>
+    <string name="status_offline_map">Harita çevrimdışı veya eski TLS — pusula ve Güneş modu aktif.</string>
     <string name="status_aligned">Kıble yönüyle hizalandınız</string>
-    <string name="status_near_kaaba">Kabe\'ye çok yakınsınız (~%1$d m). Açık alandaysanız Kabe\'yi veya Mescid-i Haram\'ı görebiliyor olmanız gerekir.</string>
-    <string name="status_permission_needed">Yaklaşık konum izni olmadan sokak haritasında yerinizi bulmak için haritayı manuel kaydırabilirsiniz.</string>
+    <string name="status_near_kaaba">Kabe bölgesindesiniz. Açık alandaysanız Kabe\'yi veya Mescid-i Haram\'ı görebiliyor olmanız gerekir.</string>
+    <string name="status_permission_needed">Yaklaşık konum izni olmadan haritayı manuel kaydırarak yerinizi seçebilirsiniz.</string>
+    <string name="onboarding_hint">İpucu: Haritayı sürükleyip pini sokağınıza getirin. Sensör sapıyorsa Sokak Hizası ile haritayı önünüzdeki sokağa döndürün.</string>
     <string name="btn_grant_permission">Konum İzni Ver</string>
     <string name="btn_recenter">Konuma Dön</string>
+    <string name="btn_street_align">Sokak Hizası</string>
+    <string name="btn_reset_north">Kuzey Sıfırla</string>
+    <string name="btn_dismiss">Tamam</string>
     <string name="btn_zoom_in">+</string>
     <string name="btn_zoom_out">−</string>
     <string name="map_attribution">© OpenStreetMap</string>

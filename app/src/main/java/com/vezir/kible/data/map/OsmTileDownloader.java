@@ -1,10 +1,14 @@
 package com.vezir.kible.data.map;
 
+import com.vezir.kible.platform.NetworkCompat;
+
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+
+import javax.net.ssl.HttpsURLConnection;
 
 /**
  * Downloads 256x256 OpenStreetMap raster tiles over HTTPS with a compliant User-Agent.
@@ -12,7 +16,7 @@ import java.net.URL;
 public final class OsmTileDownloader {
 
     private static final String TILE_URL_TEMPLATE = "https://tile.openstreetmap.org/%d/%d/%d.png";
-    private static final String USER_AGENT = "VezirKible/1.0 (Android; zero-dependency)";
+    private static final String USER_AGENT = "VezirKible/1.1 (Android; zero-dependency)";
     private static final int CONNECT_TIMEOUT_MS = 8000;
     private static final int READ_TIMEOUT_MS = 10000;
 
@@ -22,6 +26,9 @@ public final class OsmTileDownloader {
         try {
             URL url = new URL(String.format(java.util.Locale.US, TILE_URL_TEMPLATE, zoom, tileX, tileY));
             conn = (HttpURLConnection) url.openConnection();
+            if (conn instanceof HttpsURLConnection) {
+                NetworkCompat.configureTlsIfSupported((HttpsURLConnection) conn);
+            }
             conn.setRequestMethod("GET");
             conn.setRequestProperty("User-Agent", USER_AGENT);
             conn.setConnectTimeout(CONNECT_TIMEOUT_MS);

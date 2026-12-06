@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
 
+import com.vezir.kible.platform.NetworkCompat;
+
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -14,30 +16,40 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Two-level (memory LRU + disk) asynchronous OSM tile repository.
+ * Two-level (heap-aware memory LRU + disk) asynchronous OSM tile repository
+ * with parent-zoom fallback and offline/TLS failure reporting.
  */
 public final class TileRepository {
 
     public interface TileCallback {
         void onTileLoaded();
+        void onTileError(boolean offlineOrTlsError);
     }
 
-    private static final int MAX_MEMORY_TILES = 64;
-
+    private final Context appContext;
     private final DiskTileCache diskCache;
     private final OsmTileDownloader downloader;
     private final ExecutorService executor = Executors.newFixedThreadPool(2);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final Set<String> inFlight = new HashSet<String>();
     private final Set<String> failedKeys = new HashSet<String>();
-    private final MemoryTileCache memoryCache = new MemoryTileCache();
+    private final MemoryTileCache memoryCache;
 
     public TileRepository(Context context) {
-        this.diskCache = new DiskTileCache(context);
+        this.appContext = context.getApplicationContext();
+        this.diskCache = new DiskTileCache(this.appContext);
         this.downloader = new OsmTileDownloader();
+        this.memoryCache = new MemoryTileCache(computeMaxMemoryTiles());
     }
 
-    public Bitmap getTileIfCached(int zoom, int tileX, int tileY, TileCallback callback) {
+    private static int computeMaxMemoryTiles() {
+        long maxMb = Runtime.getRuntime().maxMemory() / (1024L * 1024L);
+        if (maxMb <= 32L) return 48;
+        if (maxMb <= 64L) return 80;
+        return 144;
+    }
+
+    public Bitmap getCachedOnly(int zoom, int tileX, int tileY) {
         String key = zoom + "_" + tileX + "_" + tileY;
         synchronized (memoryCache) {
             Bitmap mem = memoryCache.get(key);
@@ -45,7 +57,16 @@ public final class TileRepository {
                 return mem;
             }
         }
+        return null;
+    }
 
+    public Bitmap getTileIfCached(int zoom, int tileX, int tileY, TileCallback callback) {
+        Bitmap mem = getCachedOnly(zoom, tileX, tileY);
+        if (mem != null) {
+            return mem;
+        }
+
+        String key = zoom + "_" + tileX + "_" + tileY;
         synchronized (inFlight) {
             if (inFlight.contains(key) || failedKeys.contains(key)) {
                 return null;
@@ -68,13 +89,16 @@ public final class TileRepository {
     }
 
     private static final class MemoryTileCache extends LinkedHashMap<String, Bitmap> {
-        MemoryTileCache() {
-            super(MAX_MEMORY_TILES, 0.75f, true);
+        private final int maxTiles;
+
+        MemoryTileCache(int maxTiles) {
+            super(maxTiles, 0.75f, true);
+            this.maxTiles = maxTiles;
         }
 
         @Override
         protected boolean removeEldestEntry(Map.Entry<String, Bitmap> eldest) {
-            return size() > MAX_MEMORY_TILES;
+            return size() > maxTiles;
         }
     }
 
@@ -100,15 +124,17 @@ public final class TileRepository {
             try {
                 byte[] bytes = repo.diskCache.get(key);
                 if (bytes == null) {
+                    if (!NetworkCompat.isOnline(repo.appContext) || NetworkCompat.isLegacyTlsUnsupported()) {
+                        markFailed(true);
+                        return;
+                    }
                     bytes = repo.downloader.download(zoom, tileX, tileY);
                     if (bytes != null) {
                         repo.diskCache.put(key, bytes);
                     }
                 }
                 if (bytes == null) {
-                    synchronized (repo.inFlight) {
-                        repo.failedKeys.add(key);
-                    }
+                    markFailed(!NetworkCompat.isOnline(repo.appContext) || NetworkCompat.isLegacyTlsUnsupported());
                     return;
                 }
                 BitmapFactory.Options opts = new BitmapFactory.Options();
@@ -119,7 +145,7 @@ public final class TileRepository {
                         repo.memoryCache.put(key, bmp);
                     }
                     if (callback != null) {
-                        repo.mainHandler.post(new TileNotifyTask(callback));
+                        repo.mainHandler.post(new TileNotifyTask(callback, false, false));
                     }
                 }
             } finally {
@@ -128,18 +154,35 @@ public final class TileRepository {
                 }
             }
         }
+
+        private void markFailed(boolean offlineOrTls) {
+            synchronized (repo.inFlight) {
+                repo.failedKeys.add(key);
+            }
+            if (callback != null && offlineOrTls) {
+                repo.mainHandler.post(new TileNotifyTask(callback, true, true));
+            }
+        }
     }
 
     private static final class TileNotifyTask implements Runnable {
         private final TileCallback callback;
+        private final boolean isError;
+        private final boolean offlineOrTls;
 
-        TileNotifyTask(TileCallback callback) {
+        TileNotifyTask(TileCallback callback, boolean isError, boolean offlineOrTls) {
             this.callback = callback;
+            this.isError = isError;
+            this.offlineOrTls = offlineOrTls;
         }
 
         @Override
         public void run() {
-            callback.onTileLoaded();
+            if (isError) {
+                callback.onTileError(offlineOrTls);
+            } else {
+                callback.onTileLoaded();
+            }
         }
     }
 }
