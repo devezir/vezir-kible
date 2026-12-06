@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vezir Kıble</string>
+    <string name="qibla_angle_label">Kıble Açısı: %1$d°</string>
+    <string name="heading_angle_label">Pusula: %1$d°</string>
+    <string name="distance_km">Mesafe: %1$.1f km</string>
+    <string name="distance_m">Mesafe: %1$d m</string>
+    <string name="status_waiting_location">Yaklaşık konum bekleniyor… Haritayı kaydırarak konumunuzu seçebilirsiniz.</string>
+    <string name="status_manual_pin">Manuel konum seçildi (haritayı sürükleyerek ayarlayın)</string>
+    <string name="status_coarse_location">Yaklaşık konum aktif. Sokak hizası için haritayı sürükleyebilirsiniz.</string>
+    <string name="status_no_compass">Pusula sensörü bulunamadı — harita altlığı ile sokaklara göre hizalayın.</string>
+    <string name="status_aligned">Kıble yönüyle hizalandınız</string>
+    <string name="status_near_kaaba">Kabe\'ye çok yakınsınız (~%1$d m). Açık alandaysanız Kabe\'yi veya Mescid-i Haram\'ı görebiliyor olmanız gerekir.</string>
+    <string name="status_permission_needed">Yaklaşık konum izni olmadan sokak haritasında yerinizi bulmak için haritayı manuel kaydırabilirsiniz.</string>
+    <string name="btn_grant_permission">Konum İzni Ver</string>
+    <string name="btn_recenter">Konuma Dön</string>
+    <string name="btn_zoom_in">+</string>
+    <string name="btn_zoom_out">−</string>
+    <string name="map_attribution">© OpenStreetMap</string>
+</resources>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Vezir Qibla</string>
+    <string name="qibla_angle_label">Qibla: %1$d°</string>
+    <string name="heading_angle_label">Compass: %1$d°</string>
+    <string name="distance_km">Distance: %1$.1f km</string>
+    <string name="distance_m">Distance: %1$d m</string>
+    <string name="status_waiting_location">Waiting for approximate location… Drag the map to pick your spot.</string>
+    <string name="status_manual_pin">Manual pin active (drag the map to align with your street)</string>
+    <string name="status_coarse_location">Approximate location active. Drag the map to fine-tune on your street.</string>
+    <string name="status_no_compass">No compass sensor found — use the street map to align visually.</string>
+    <string name="status_aligned">Aligned with Qibla direction</string>
+    <string name="status_near_kaaba">You are very close to the Kaaba (~%1$d m). If outdoors, you should be able to see the Kaaba or Masjid al-Haram.</string>
+    <string name="status_permission_needed">Without approximate location permission, drag the map manually to set your position.</string>
+    <string name="btn_grant_permission">Allow Location</string>
+    <string name="btn_recenter">My Area</string>
+    <string name="btn_zoom_in">+</string>
+    <string name="btn_zoom_out">−</string>
+    <string name="map_attribution">© OpenStreetMap</string>
+</resources>

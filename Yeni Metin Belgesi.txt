@@ -1,0 +1,14 @@
+uygulama için isim önerisi de lazım
+
+sıfır kütüphane
+android 2.2 --- 17 uyumlu
+kıblşe bulma programı
+uygulama da  konum izni olacak fakat tam konum istemeyecek sonuçta navigasyon yapmıyom
+
+bizim farkımızb ulunduğumuz konumdaki haritayı ekranda altlık olarak gösterecek ki kullanıcı pusula ile sokakları eşleştirsin. bazen telefonun sensörleri hatalı olabiliyor.
+
+
+mesela kabeye çok yakın ise --> kabeeyi görebiliyor olmanız lazım demesi gibi bir mesaj ekleyelim mi?
+
+endüstri standardında bir mimari kurma planı
+analiz plan seçenekler icraat yapma
