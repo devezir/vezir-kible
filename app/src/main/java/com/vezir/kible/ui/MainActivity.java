@@ -1,7 +1,9 @@
 package com.vezir.kible.ui;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -26,6 +28,7 @@ import com.vezir.kible.data.prefs.AppPreferences;
 import com.vezir.kible.data.sensor.CompassSensorManager;
 import com.vezir.kible.domain.TileMath;
 import com.vezir.kible.domain.model.GeoPoint;
+import com.vezir.kible.domain.model.MapLayer;
 import com.vezir.kible.platform.NetworkCompat;
 import com.vezir.kible.platform.PermissionCompat;
 import com.vezir.kible.platform.WindowCompat;
@@ -35,6 +38,7 @@ import com.vezir.kible.platform.WindowCompat;
  */
 public final class MainActivity extends Activity implements
         View.OnClickListener,
+        DialogInterface.OnClickListener,
         WindowCompat.InsetsConsumer,
         QiblaMapView.MapInteractionListener,
         CoarseLocationProvider.Listener,
@@ -67,7 +71,8 @@ public final class MainActivity extends Activity implements
     private Button btnZoomIn;
     private Button btnZoomOut;
     private Button btnRecenter;
-    private Button btnStreetAlign;
+    private Button btnLayer;
+    private Button btnRotationMode;
     private Button btnResetNorth;
     private Button btnDismissOnboarding;
 
@@ -84,11 +89,13 @@ public final class MainActivity extends Activity implements
         compassManager = new CompassSensorManager(this);
         vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
 
+        state.currentLayer = prefs.getMapLayer();
+        state.compassFollowMode = prefs.isCompassFollowMode();
         GeoPoint saved = prefs.getSavedPositionOrNull();
         state.setInitialSavedPoint(saved, prefs.isManualPin());
 
         GeoPoint mapCenter = saved != null ? saved : AppPreferences.NEUTRAL_MAP_CENTER;
-        FrameLayout root = buildUi(mapCenter, saved != null, prefs.getZoom());
+        FrameLayout root = buildUi(mapCenter, saved != null, prefs.getZoomFloat());
         setContentView(root);
         WindowCompat.applySystemBarInsets(root, this);
 
@@ -144,7 +151,7 @@ public final class MainActivity extends Activity implements
         if (state.activePoint != null) {
             prefs.savePosition(state.activePoint, state.manualPinActive);
         }
-        prefs.saveZoom(mapView.getZoom());
+        prefs.saveZoomFloat(mapView.getZoom());
     }
 
     @Override
@@ -159,9 +166,9 @@ public final class MainActivity extends Activity implements
         state.onCoarseLocation(point);
         if (!state.manualPinActive) {
             prefs.savePosition(point, false);
-            if (!hadPosition && mapView.getZoom() < 12) {
+            if (!hadPosition && mapView.getZoom() < 12f) {
                 mapView.setZoom(AppPreferences.DEFAULT_ZOOM_WITH_POS);
-                prefs.saveZoom(AppPreferences.DEFAULT_ZOOM_WITH_POS);
+                prefs.saveZoomFloat(AppPreferences.DEFAULT_ZOOM_WITH_POS);
             }
             mapView.setCenter(point, true);
             compassManager.updateDeclination(point);
@@ -173,6 +180,11 @@ public final class MainActivity extends Activity implements
     public void onHeadingChanged(float trueNorthHeadingDeg) {
         state.hasHeading = true;
         state.headingDeg = trueNorthHeadingDeg;
+        if (state.compassFollowMode) {
+            state.mapRotationDeg = ((-trueNorthHeadingDeg % 360f) + 360f) % 360f;
+            mapView.setMapRotationDeg(state.mapRotationDeg);
+            btnResetNorth.setVisibility(state.mapRotationDeg != 0f ? View.VISIBLE : View.GONE);
+        }
         refreshCompassAndOverlays();
     }
 
@@ -197,12 +209,18 @@ public final class MainActivity extends Activity implements
     }
 
     @Override
-    public void onZoomChanged(int newZoom) {
-        prefs.saveZoom(newZoom);
+    public void onZoomChanged(float newZoom) {
+        prefs.saveZoomFloat(newZoom);
     }
 
     @Override
-    public void onMapRotationChanged(float rotationDeg) {
+    public void onUserRotatedMap(float rotationDeg) {
+        if (state.compassFollowMode) {
+            state.compassFollowMode = false;
+            prefs.saveCompassFollowMode(false);
+            mapView.setCompassFollowMode(false);
+            updateRotationButtonUi();
+        }
         state.mapRotationDeg = rotationDeg;
         btnResetNorth.setVisibility(rotationDeg != 0f ? View.VISIBLE : View.GONE);
     }
@@ -216,17 +234,17 @@ public final class MainActivity extends Activity implements
     @Override
     public void onClick(View v) {
         if (v == btnZoomIn) {
-            int z = TileMath.clampZoom(mapView.getZoom() + 1);
+            float z = TileMath.clampZoom(mapView.getZoom() + 1.0f);
             mapView.setZoom(z);
-            prefs.saveZoom(z);
+            prefs.saveZoomFloat(z);
         } else if (v == btnZoomOut) {
-            int z = TileMath.clampZoom(mapView.getZoom() - 1);
+            float z = TileMath.clampZoom(mapView.getZoom() - 1.0f);
             mapView.setZoom(z);
-            prefs.saveZoom(z);
+            prefs.saveZoomFloat(z);
         } else if (v == btnRecenter) {
             if (state.recenterToCoarse(locationProvider.getLastKnownCoarse())) {
                 prefs.savePosition(state.activePoint, false);
-                if (mapView.getZoom() < 12) {
+                if (mapView.getZoom() < 12f) {
                     mapView.setZoom(AppPreferences.DEFAULT_ZOOM_WITH_POS);
                 }
                 mapView.setCenter(state.activePoint, true);
@@ -235,18 +253,26 @@ public final class MainActivity extends Activity implements
             tileRepository.clearMemoryFailures();
             state.offlineMapWarning = !NetworkCompat.isOnline(this) || NetworkCompat.isLegacyTlsUnsupported();
             refreshAllUi();
-        } else if (v == btnStreetAlign) {
-            state.streetAlignMode = !state.streetAlignMode;
-            mapView.setStreetAlignMode(state.streetAlignMode);
-            btnStreetAlign.setBackgroundDrawable(makeCardBackground(
-                    state.streetAlignMode ? Color.argb(240, 180, 130, 20) : Color.argb(230, 15, 81, 50),
-                    Color.rgb(212, 175, 55)));
+        } else if (v == btnLayer) {
+            showLayerPickerDialog();
+        } else if (v == btnRotationMode) {
+            state.compassFollowMode = !state.compassFollowMode;
+            prefs.saveCompassFollowMode(state.compassFollowMode);
+            mapView.setCompassFollowMode(state.compassFollowMode);
+            if (state.compassFollowMode && state.hasHeading) {
+                state.mapRotationDeg = ((-state.headingDeg % 360f) + 360f) % 360f;
+                mapView.setMapRotationDeg(state.mapRotationDeg);
+            }
+            updateRotationButtonUi();
             refreshCompassAndOverlays();
-            updateStatusBanner();
         } else if (v == btnResetNorth) {
+            state.compassFollowMode = false;
+            prefs.saveCompassFollowMode(false);
+            mapView.setCompassFollowMode(false);
             state.mapRotationDeg = 0f;
             mapView.setMapRotationDeg(0f);
             btnResetNorth.setVisibility(View.GONE);
+            updateRotationButtonUi();
         } else if (v == btnGrantPermission) {
             PermissionCompat.requestCoarseLocation(this);
         } else if (v == btnDismissOnboarding) {
@@ -255,10 +281,42 @@ public final class MainActivity extends Activity implements
         } else if (v == txtAttribution) {
             try {
                 startActivity(new Intent(Intent.ACTION_VIEW,
-                        Uri.parse("https://www.openstreetmap.org/copyright")));
+                        Uri.parse(state.currentLayer.attributionUrl)));
             } catch (Exception ignored) {
             }
         }
+    }
+
+    @Override
+    public void onClick(DialogInterface dialog, int which) {
+        if (which >= 0 && which < MapLayer.ALL.length) {
+            state.currentLayer = MapLayer.ALL[which];
+            prefs.saveMapLayer(state.currentLayer);
+            mapView.setMapLayer(state.currentLayer);
+            tileRepository.clearMemoryFailures();
+            txtAttribution.setText(state.currentLayer.attributionText);
+            dialog.dismiss();
+        }
+    }
+
+    private void showLayerPickerDialog() {
+        String[] items = new String[]{
+                getString(R.string.layer_osm),
+                getString(R.string.layer_satellite),
+                getString(R.string.layer_dark),
+                getString(R.string.layer_light)
+        };
+        int checked = 0;
+        for (int i = 0; i < MapLayer.ALL.length; i++) {
+            if (MapLayer.ALL[i] == state.currentLayer) {
+                checked = i;
+                break;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_choose_layer)
+                .setSingleChoiceItems(items, checked, this)
+                .show();
     }
 
     @Override
@@ -277,11 +335,13 @@ public final class MainActivity extends Activity implements
         }
     }
 
-    private FrameLayout buildUi(GeoPoint initialCenter, boolean hasPos, int initialZoom) {
+    private FrameLayout buildUi(GeoPoint initialCenter, boolean hasPos, float initialZoom) {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
 
         mapView = new QiblaMapView(this, tileRepository);
+        mapView.setMapLayer(state.currentLayer);
+        mapView.setCompassFollowMode(state.compassFollowMode);
         mapView.setCenter(initialCenter, hasPos);
         mapView.setZoom(initialZoom);
         mapView.setMapInteractionListener(this);
@@ -332,7 +392,6 @@ public final class MainActivity extends Activity implements
         txtNearKaaba.setVisibility(View.GONE);
         topHudCard.addView(txtNearKaaba);
 
-        // First-launch onboarding tip inside top container
         onboardingCard = new LinearLayout(this);
         onboardingCard.setOrientation(LinearLayout.VERTICAL);
         onboardingCard.setPadding(0, dp(8), 0, 0);
@@ -370,8 +429,12 @@ public final class MainActivity extends Activity implements
         btnRecenter = createActionButton(getString(R.string.btn_recenter), 12f);
         btnRecenter.setOnClickListener(this);
 
-        btnStreetAlign = createActionButton(getString(R.string.btn_street_align), 12f);
-        btnStreetAlign.setOnClickListener(this);
+        btnLayer = createActionButton(getString(R.string.btn_layer), 12f);
+        btnLayer.setOnClickListener(this);
+
+        btnRotationMode = createActionButton(getString(R.string.btn_mode_free), 12f);
+        btnRotationMode.setOnClickListener(this);
+        updateRotationButtonUi();
 
         btnResetNorth = createActionButton(getString(R.string.btn_reset_north), 12f);
         btnResetNorth.setVisibility(View.GONE);
@@ -384,7 +447,8 @@ public final class MainActivity extends Activity implements
         zoomControls.addView(btnZoomIn, btnLp);
         zoomControls.addView(btnZoomOut, btnLp);
         zoomControls.addView(btnRecenter, btnLp);
-        zoomControls.addView(btnStreetAlign, btnLp);
+        zoomControls.addView(btnLayer, btnLp);
+        zoomControls.addView(btnRotationMode, btnLp);
         zoomControls.addView(btnResetNorth);
 
         FrameLayout.LayoutParams zoomLp = new FrameLayout.LayoutParams(
@@ -413,7 +477,7 @@ public final class MainActivity extends Activity implements
         bottomBar.addView(btnGrantPermission, permLp);
 
         txtAttribution = createMetricText(Color.rgb(160, 200, 180), 11f);
-        txtAttribution.setText(R.string.map_attribution);
+        txtAttribution.setText(state.currentLayer.attributionText);
         txtAttribution.setPadding(0, dp(4), 0, 0);
         txtAttribution.setOnClickListener(this);
         bottomBar.addView(txtAttribution);
@@ -426,6 +490,15 @@ public final class MainActivity extends Activity implements
         root.addView(bottomBar, bottomLp);
 
         return root;
+    }
+
+    private void updateRotationButtonUi() {
+        btnRotationMode.setText(state.compassFollowMode
+                ? R.string.btn_mode_compass_follow
+                : R.string.btn_mode_free);
+        btnRotationMode.setBackgroundDrawable(makeCardBackground(
+                state.compassFollowMode ? Color.argb(240, 180, 130, 20) : Color.argb(230, 15, 81, 50),
+                Color.rgb(212, 175, 55)));
     }
 
     private void refreshAllUi() {
@@ -460,7 +533,7 @@ public final class MainActivity extends Activity implements
     }
 
     private void refreshCompassAndOverlays() {
-        if (state.hasHeading && !state.streetAlignMode) {
+        if (state.hasHeading) {
             int roundedHeading = (int) Math.round(state.headingDeg) % 360;
             txtHeadingAngle.setText(getString(R.string.heading_angle_label, roundedHeading));
             txtHeadingAngle.setVisibility(View.VISIBLE);
@@ -499,9 +572,9 @@ public final class MainActivity extends Activity implements
     private void updateStatusBanner() {
         if (state.offlineMapWarning) {
             txtStatus.setText(R.string.status_offline_map);
-        } else if (state.calibrationWarning && !state.streetAlignMode) {
+        } else if (state.calibrationWarning) {
             txtStatus.setText(R.string.status_compass_uncalibrated);
-        } else if (!compassManager.isCompassAvailable() && !state.streetAlignMode) {
+        } else if (!compassManager.isCompassAvailable()) {
             txtStatus.setText(R.string.status_no_compass);
         } else if (state.locationMovedFar) {
             txtStatus.setText(R.string.status_location_moved);

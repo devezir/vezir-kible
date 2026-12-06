@@ -23,6 +23,14 @@
     <string name="btn_recenter">Area Saya</string>
     <string name="btn_street_align">Luruskan Jalan</string>
     <string name="btn_reset_north">Reset Utara</string>
+    <string name="btn_layer">Lapisan</string>
+    <string name="dialog_choose_layer">Pilih Peta Dasar</string>
+    <string name="layer_osm">Jalan Standar (OSM)</string>
+    <string name="layer_satellite">Satelit (Esri)</string>
+    <string name="layer_dark">Gelap Minimal (Carto)</string>
+    <string name="layer_light">Terang Minimal (Carto)</string>
+    <string name="btn_mode_free">Putar Bebas</string>
+    <string name="btn_mode_compass_follow">Ikuti Kompas</string>
     <string name="btn_dismiss">Mengerti</string>
     <string name="map_attribution">© OpenStreetMap</string>
 </resources>

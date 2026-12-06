@@ -23,6 +23,14 @@
     <string name="btn_recenter">My Area</string>
     <string name="btn_street_align">Street Align</string>
     <string name="btn_reset_north">Reset North</string>
+    <string name="btn_layer">Layer</string>
+    <string name="dialog_choose_layer">Choose Map Layer</string>
+    <string name="layer_osm">Standard Street (OSM)</string>
+    <string name="layer_satellite">Satellite (Esri)</string>
+    <string name="layer_dark">Dark Minimal (Carto)</string>
+    <string name="layer_light">Light Minimal (Carto)</string>
+    <string name="btn_mode_free">Free Rotate</string>
+    <string name="btn_mode_compass_follow">Compass Follow</string>
     <string name="btn_dismiss">Got it</string>
     <string name="btn_zoom_in">+</string>
     <string name="btn_zoom_out">−</string>

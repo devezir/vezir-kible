@@ -6,10 +6,11 @@ import android.os.Build;
 
 import com.vezir.kible.domain.TileMath;
 import com.vezir.kible.domain.model.GeoPoint;
+import com.vezir.kible.domain.model.MapLayer;
 
 /**
- * Lightweight SharedPreferences wrapper using async apply() on API 9+
- * and explicit null when no location has been determined yet.
+ * Lightweight SharedPreferences wrapper using async apply() on API 9+,
+ * continuous float zoom, selected map layer, and rotation mode.
  */
 public final class AppPreferences {
 
@@ -17,13 +18,16 @@ public final class AppPreferences {
     private static final String KEY_LAT = "lat";
     private static final String KEY_LON = "lon";
     private static final String KEY_ZOOM = "zoom";
+    private static final String KEY_ZOOM_FLOAT = "zoom_f";
     private static final String KEY_MANUAL = "manual_pin";
     private static final String KEY_HAS_POS = "has_pos";
     private static final String KEY_ONBOARDING_DONE = "onboarding_done";
+    private static final String KEY_MAP_LAYER = "map_layer";
+    private static final String KEY_COMPASS_FOLLOW = "compass_follow";
 
     public static final GeoPoint NEUTRAL_MAP_CENTER = new GeoPoint(28.0, 35.0);
-    public static final int DEFAULT_ZOOM_WITH_POS = 15;
-    public static final int DEFAULT_ZOOM_NEUTRAL = 4;
+    public static final float DEFAULT_ZOOM_WITH_POS = 17.0f;
+    public static final float DEFAULT_ZOOM_NEUTRAL = 4.0f;
 
     private final SharedPreferences prefs;
 
@@ -48,9 +52,14 @@ public final class AppPreferences {
         return new GeoPoint(lat, lon);
     }
 
-    public int getZoom() {
-        int fallback = hasSavedPosition() ? DEFAULT_ZOOM_WITH_POS : DEFAULT_ZOOM_NEUTRAL;
-        return TileMath.clampZoom(prefs.getInt(KEY_ZOOM, fallback));
+    public float getZoomFloat() {
+        if (prefs.contains(KEY_ZOOM_FLOAT)) {
+            return TileMath.clampZoom(prefs.getFloat(KEY_ZOOM_FLOAT, DEFAULT_ZOOM_WITH_POS));
+        }
+        if (prefs.contains(KEY_ZOOM)) {
+            return TileMath.clampZoom((float) prefs.getInt(KEY_ZOOM, 15));
+        }
+        return hasSavedPosition() ? DEFAULT_ZOOM_WITH_POS : DEFAULT_ZOOM_NEUTRAL;
     }
 
     public void savePosition(GeoPoint point, boolean manual) {
@@ -63,8 +72,25 @@ public final class AppPreferences {
         saveEditor(editor);
     }
 
-    public void saveZoom(int zoom) {
-        saveEditor(prefs.edit().putInt(KEY_ZOOM, TileMath.clampZoom(zoom)));
+    public void saveZoomFloat(float zoom) {
+        saveEditor(prefs.edit().putFloat(KEY_ZOOM_FLOAT, TileMath.clampZoom(zoom)));
+    }
+
+    public MapLayer getMapLayer() {
+        return MapLayer.fromId(prefs.getString(KEY_MAP_LAYER, MapLayer.OSM_STANDARD.id));
+    }
+
+    public void saveMapLayer(MapLayer layer) {
+        if (layer == null) return;
+        saveEditor(prefs.edit().putString(KEY_MAP_LAYER, layer.id));
+    }
+
+    public boolean isCompassFollowMode() {
+        return prefs.getBoolean(KEY_COMPASS_FOLLOW, false);
+    }
+
+    public void saveCompassFollowMode(boolean enabled) {
+        saveEditor(prefs.edit().putBoolean(KEY_COMPASS_FOLLOW, enabled));
     }
 
     public boolean isOnboardingDismissed() {

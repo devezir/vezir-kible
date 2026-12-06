@@ -19,14 +19,15 @@ import com.vezir.kible.data.map.TileRepository;
 import com.vezir.kible.domain.QiblaCalculator;
 import com.vezir.kible.domain.TileMath;
 import com.vezir.kible.domain.model.GeoPoint;
+import com.vezir.kible.domain.model.MapLayer;
 
 /**
- * Custom Canvas-based OSM slippy map view with:
- * - Pinch-to-zoom, double-tap zoom, and fling inertia
- * - Density-scaled tiles and parent-zoom fallback (no grey flicker)
- * - Draggable manual pin
- * - Street Alignment Mode (map rotation for sensor-free street matching)
- * - Qibla direction ray, live phone heading ray, and Sun azimuth indicator
+ * Custom Canvas-based multi-layer slippy map view with:
+ * - Continuous fractional zoom & over-zoom up to zoom 22
+ * - Always-active two-finger twist rotation + Compass Follow mode
+ * - Fling inertia & double-tap zoom
+ * - 2-level parent-zoom fallback (no grey flicker)
+ * - Full-span Qibla arrow to viewport edge + Kaaba icon/pin
  */
 public final class QiblaMapView extends View implements
         TileRepository.TileCallback,
@@ -35,8 +36,8 @@ public final class QiblaMapView extends View implements
     public interface MapInteractionListener {
         void onCenterChanged(GeoPoint newCenter, boolean fromUserDrag);
         void onCenterDragFinished(GeoPoint finalCenter);
-        void onZoomChanged(int newZoom);
-        void onMapRotationChanged(float rotationDeg);
+        void onZoomChanged(float newZoom);
+        void onUserRotatedMap(float rotationDeg);
         void onTileError(boolean offlineOrTlsError);
     }
 
@@ -48,16 +49,17 @@ public final class QiblaMapView extends View implements
     private final int maxFlingVelocity;
     private final float tileDisplayScale;
 
+    private MapLayer currentLayer = MapLayer.OSM_STANDARD;
     private GeoPoint center = new GeoPoint(28.0, 35.0);
     private boolean hasPosition = false;
-    private int zoom = 4;
+    private float zoom = 4.0f;
     private double qiblaBearingDeg = 0.0;
     private float headingDeg = 0f;
     private boolean hasHeading = false;
     private boolean isAligned = false;
     private double sunAzimuthDeg = 0.0;
     private boolean hasSun = false;
-    private boolean streetAlignMode = false;
+    private boolean compassFollowMode = false;
     private float mapRotationDeg = 0f;
 
     private MapInteractionListener interactionListener;
@@ -70,10 +72,10 @@ public final class QiblaMapView extends View implements
     private long lastTapTimeMs;
     private float lastTapX;
     private float lastTapY;
-    private float lastRotateAngleDeg;
+    private boolean twoFingerRotating;
+    private float lastTwoFingerAngleDeg;
     private boolean dragging;
     private boolean scaling;
-    private float scaleAccumulator = 1.0f;
 
     private final Paint bgPaint = new Paint();
     private final Paint gridPaint = new Paint();
@@ -86,6 +88,8 @@ public final class QiblaMapView extends View implements
     private final Paint northTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pinFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pinStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint kaabaBoxPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint kaabaGoldPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect srcRect = new Rect();
     private final Rect dstRect = new Rect();
@@ -103,13 +107,13 @@ public final class QiblaMapView extends View implements
         this.maxFlingVelocity = vc.getScaledMaximumFlingVelocity();
 
         float density = context.getResources().getDisplayMetrics().density;
-        this.tileDisplayScale = Math.max(1.0f, Math.min(2.0f, density / 1.4f));
+        this.tileDisplayScale = Math.max(1.0f, Math.min(2.2f, density / 1.35f));
 
         bgPaint.setColor(Color.rgb(16, 26, 22));
         gridPaint.setColor(Color.rgb(28, 44, 37));
         gridPaint.setStrokeWidth(1f);
 
-        qiblaGlowPaint.setColor(Color.argb(90, 212, 175, 55));
+        qiblaGlowPaint.setColor(Color.argb(95, 212, 175, 55));
         qiblaGlowPaint.setStyle(Paint.Style.STROKE);
         qiblaGlowPaint.setStrokeWidth(dp(10f));
         qiblaGlowPaint.setStrokeCap(Paint.Cap.ROUND);
@@ -132,8 +136,8 @@ public final class QiblaMapView extends View implements
         sunDiscPaint.setColor(Color.rgb(255, 213, 79));
         sunDiscPaint.setStyle(Paint.Style.FILL);
 
-        northTextPaint.setColor(Color.argb(200, 255, 110, 110));
-        northTextPaint.setTextSize(dp(13f));
+        northTextPaint.setColor(Color.argb(220, 255, 110, 110));
+        northTextPaint.setTextSize(dp(14f));
         northTextPaint.setFakeBoldText(true);
         northTextPaint.setTextAlign(Paint.Align.CENTER);
 
@@ -144,11 +148,24 @@ public final class QiblaMapView extends View implements
         pinStrokePaint.setStyle(Paint.Style.STROKE);
         pinStrokePaint.setStrokeWidth(dp(3f));
 
+        kaabaBoxPaint.setColor(Color.rgb(24, 24, 24));
+        kaabaBoxPaint.setStyle(Paint.Style.FILL);
+
+        kaabaGoldPaint.setColor(Color.rgb(212, 175, 55));
+        kaabaGoldPaint.setStyle(Paint.Style.STROKE);
+        kaabaGoldPaint.setStrokeWidth(dp(2f));
+
         arrowPaint.setStyle(Paint.Style.FILL);
     }
 
     public void setMapInteractionListener(MapInteractionListener listener) {
         this.interactionListener = listener;
+    }
+
+    public void setMapLayer(MapLayer layer) {
+        if (layer == null) return;
+        this.currentLayer = layer;
+        invalidate();
     }
 
     public void setCenter(GeoPoint point, boolean hasPosition) {
@@ -165,17 +182,17 @@ public final class QiblaMapView extends View implements
         return center;
     }
 
-    public void setZoom(int newZoom) {
+    public void setZoom(float newZoom) {
         this.zoom = TileMath.clampZoom(newZoom);
         invalidate();
     }
 
-    public int getZoom() {
+    public float getZoom() {
         return zoom;
     }
 
-    public void setStreetAlignMode(boolean enabled) {
-        this.streetAlignMode = enabled;
+    public void setCompassFollowMode(boolean enabled) {
+        this.compassFollowMode = enabled;
         invalidate();
     }
 
@@ -221,19 +238,19 @@ public final class QiblaMapView extends View implements
     @Override
     public boolean onScaleBegin(ScaleGestureDetector detector) {
         scaling = true;
-        scaleAccumulator = 1.0f;
         return true;
     }
 
     @Override
     public boolean onScale(ScaleGestureDetector detector) {
-        scaleAccumulator *= detector.getScaleFactor();
-        if (scaleAccumulator >= 1.45f) {
-            stepZoom(1);
-            scaleAccumulator = 1.0f;
-        } else if (scaleAccumulator <= 0.68f) {
-            stepZoom(-1);
-            scaleAccumulator = 1.0f;
+        float factor = detector.getScaleFactor();
+        if (factor > 0.5f && factor < 2.0f) {
+            float deltaZoom = (float) (Math.log(factor) / Math.log(2.0));
+            zoom = TileMath.clampZoom(zoom + deltaZoom);
+            if (interactionListener != null) {
+                interactionListener.onZoomChanged(zoom);
+            }
+            invalidate();
         }
         return true;
     }
@@ -241,18 +258,6 @@ public final class QiblaMapView extends View implements
     @Override
     public void onScaleEnd(ScaleGestureDetector detector) {
         scaling = false;
-        scaleAccumulator = 1.0f;
-    }
-
-    private void stepZoom(int delta) {
-        int next = TileMath.clampZoom(zoom + delta);
-        if (next != zoom) {
-            zoom = next;
-            if (interactionListener != null) {
-                interactionListener.onZoomChanged(zoom);
-            }
-            invalidate();
-        }
     }
 
     @Override
@@ -293,16 +298,43 @@ public final class QiblaMapView extends View implements
                 downY = event.getY();
                 lastTouchX = downX;
                 lastTouchY = downY;
-                lastRotateAngleDeg = angleFromCenter(downX, downY);
                 dragging = false;
+                twoFingerRotating = false;
+                return true;
+
+            case MotionEvent.ACTION_POINTER_DOWN:
+                if (event.getPointerCount() >= 2) {
+                    twoFingerRotating = true;
+                    lastTwoFingerAngleDeg = twoFingerAngle(event);
+                }
                 return true;
 
             case MotionEvent.ACTION_MOVE:
-                if (scaling || event.getPointerCount() > 1) {
+                if (event.getPointerCount() >= 2) {
+                    float currentAngle = twoFingerAngle(event);
+                    if (twoFingerRotating) {
+                        float delta = currentAngle - lastTwoFingerAngleDeg;
+                        if (delta > 180f) delta -= 360f;
+                        if (delta < -180f) delta += 360f;
+                        if (Math.abs(delta) > 0.25f) {
+                            mapRotationDeg = ((mapRotationDeg + delta) % 360f + 360f) % 360f;
+                            if (interactionListener != null) {
+                                interactionListener.onUserRotatedMap(mapRotationDeg);
+                            }
+                            invalidate();
+                        }
+                    }
+                    lastTwoFingerAngleDeg = currentAngle;
+                    twoFingerRotating = true;
+                    return true;
+                }
+
+                if (scaling) {
                     lastTouchX = event.getX();
                     lastTouchY = event.getY();
                     return true;
                 }
+
                 float x = event.getX();
                 float y = event.getY();
                 if (!dragging) {
@@ -313,54 +345,54 @@ public final class QiblaMapView extends View implements
                     }
                 }
                 if (dragging) {
-                    if (streetAlignMode) {
-                        float currentAngle = angleFromCenter(x, y);
-                        float deltaDeg = currentAngle - lastRotateAngleDeg;
-                        if (deltaDeg > 180f) deltaDeg -= 360f;
-                        if (deltaDeg < -180f) deltaDeg += 360f;
-                        mapRotationDeg = ((mapRotationDeg + deltaDeg) % 360f + 360f) % 360f;
-                        lastRotateAngleDeg = currentAngle;
-                        if (interactionListener != null) {
-                            interactionListener.onMapRotationChanged(mapRotationDeg);
-                        }
-                        invalidate();
-                    } else {
-                        float dx = x - lastTouchX;
-                        float dy = y - lastTouchY;
-                        // Rotate screen pan delta into North-up world delta
-                        double rad = Math.toRadians(-mapRotationDeg);
-                        double rotDx = dx * Math.cos(rad) - dy * Math.sin(rad);
-                        double rotDy = dx * Math.sin(rad) + dy * Math.cos(rad);
+                    float dx = x - lastTouchX;
+                    float dy = y - lastTouchY;
+                    double rad = Math.toRadians(-mapRotationDeg);
+                    double rotDx = dx * Math.cos(rad) - dy * Math.sin(rad);
+                    double rotDy = dx * Math.sin(rad) + dy * Math.cos(rad);
 
-                        double worldX = TileMath.lonToWorldX(center.longitude, zoom) - rotDx / tileDisplayScale;
-                        double worldY = TileMath.latToWorldY(center.latitude, zoom) - rotDy / tileDisplayScale;
-                        center = TileMath.worldToGeo(worldX, worldY, zoom);
-                        hasPosition = true;
-                        if (interactionListener != null) {
-                            interactionListener.onCenterChanged(center, true);
-                        }
-                        invalidate();
+                    double worldX = TileMath.lonToWorldX(center.longitude, zoom) - rotDx / tileDisplayScale;
+                    double worldY = TileMath.latToWorldY(center.latitude, zoom) - rotDy / tileDisplayScale;
+                    center = TileMath.worldToGeo(worldX, worldY, zoom);
+                    hasPosition = true;
+                    if (interactionListener != null) {
+                        interactionListener.onCenterChanged(center, true);
                     }
+                    invalidate();
                 }
                 lastTouchX = x;
                 lastTouchY = y;
                 return true;
 
+            case MotionEvent.ACTION_POINTER_UP:
+                twoFingerRotating = false;
+                if (event.getPointerCount() == 2) {
+                    int remainingIndex = event.getActionIndex() == 0 ? 1 : 0;
+                    lastTouchX = event.getX(remainingIndex);
+                    lastTouchY = event.getY(remainingIndex);
+                }
+                return true;
+
             case MotionEvent.ACTION_UP:
+                twoFingerRotating = false;
                 if (!dragging && !scaling) {
                     long now = System.currentTimeMillis();
                     float tapDx = event.getX() - lastTapX;
                     float tapDy = event.getY() - lastTapY;
                     if (now - lastTapTimeMs < 300L
                             && (tapDx * tapDx + tapDy * tapDy) < (touchSlop * touchSlop * 9)) {
-                        stepZoom(1);
+                        zoom = TileMath.clampZoom(zoom + 1.0f);
+                        if (interactionListener != null) {
+                            interactionListener.onZoomChanged(zoom);
+                        }
+                        invalidate();
                         lastTapTimeMs = 0L;
                     } else {
                         lastTapTimeMs = now;
                         lastTapX = event.getX();
                         lastTapY = event.getY();
                     }
-                } else if (dragging && !streetAlignMode && !scaling) {
+                } else if (dragging && !scaling) {
                     velocityTracker.computeCurrentVelocity(1000, maxFlingVelocity);
                     float vx = velocityTracker.getXVelocity();
                     float vy = velocityTracker.getYVelocity();
@@ -370,7 +402,7 @@ public final class QiblaMapView extends View implements
                         float rotVy = (float) (vx * Math.sin(rad) + vy * Math.cos(rad));
                         int startX = (int) Math.round(TileMath.lonToWorldX(center.longitude, zoom) * tileDisplayScale);
                         int startY = (int) Math.round(TileMath.latToWorldY(center.latitude, zoom) * tileDisplayScale);
-                        int maxSpan = (int) Math.round((1 << zoom) * TileMath.TILE_SIZE * tileDisplayScale);
+                        int maxSpan = (int) Math.round(Math.pow(2.0, zoom) * TileMath.TILE_SIZE * tileDisplayScale);
                         scroller.fling(startX, startY, Math.round(-rotVx), Math.round(-rotVy),
                                 0, maxSpan, 0, maxSpan);
                         invalidate();
@@ -383,6 +415,7 @@ public final class QiblaMapView extends View implements
                 return true;
 
             case MotionEvent.ACTION_CANCEL:
+                twoFingerRotating = false;
                 dragging = false;
                 recycleVelocityTracker();
                 return true;
@@ -390,17 +423,17 @@ public final class QiblaMapView extends View implements
         return super.onTouchEvent(event);
     }
 
+    private static float twoFingerAngle(MotionEvent event) {
+        double dx = event.getX(1) - event.getX(0);
+        double dy = event.getY(1) - event.getY(0);
+        return (float) Math.toDegrees(Math.atan2(dy, dx));
+    }
+
     private void recycleVelocityTracker() {
         if (velocityTracker != null) {
             velocityTracker.recycle();
             velocityTracker = null;
         }
-    }
-
-    private float angleFromCenter(float x, float y) {
-        float cx = getWidth() / 2f;
-        float cy = getHeight() / 2f;
-        return (float) Math.toDegrees(Math.atan2(y - cy, x - cx));
     }
 
     @Override
@@ -415,11 +448,13 @@ public final class QiblaMapView extends View implements
         float cx = width / 2f;
         float cy = height / 2f;
 
-        // Expand draw bounds when map is rotated so corners stay covered
+        int tileZoom = Math.min(currentLayer.maxNativeZoom, Math.max(TileMath.MIN_ZOOM, (int) Math.floor(zoom)));
+        double overZoomScale = Math.pow(2.0, zoom - tileZoom);
+        double scaledTileSize = TileMath.TILE_SIZE * tileDisplayScale * overZoomScale;
+
         int drawSpan = mapRotationDeg == 0f
                 ? Math.max(width, height)
                 : (int) Math.ceil(Math.hypot(width, height));
-        double scaledTileSize = TileMath.TILE_SIZE * tileDisplayScale;
 
         double centerWorldX = TileMath.lonToWorldX(center.longitude, zoom) * tileDisplayScale;
         double centerWorldY = TileMath.latToWorldY(center.latitude, zoom) * tileDisplayScale;
@@ -430,7 +465,7 @@ public final class QiblaMapView extends View implements
         int maxTileX = (int) Math.floor((topLeftX + drawSpan) / scaledTileSize);
         int minTileY = (int) Math.floor(topLeftY / scaledTileSize);
         int maxTileY = (int) Math.floor((topLeftY + drawSpan) / scaledTileSize);
-        int maxIndex = (1 << zoom) - 1;
+        int maxIndex = (1 << tileZoom) - 1;
 
         canvas.save();
         if (mapRotationDeg != 0f) {
@@ -443,18 +478,19 @@ public final class QiblaMapView extends View implements
         for (int ty = minTileY; ty <= maxTileY; ty++) {
             if (ty < 0 || ty > maxIndex) continue;
             for (int tx = minTileX; tx <= maxTileX; tx++) {
-                int wrappedX = TileMath.wrapTileX(tx, zoom);
+                int wrappedX = TileMath.wrapTileX(tx, tileZoom);
                 int screenX = (int) Math.round(tx * scaledTileSize + offsetX);
                 int screenY = (int) Math.round(ty * scaledTileSize + offsetY);
                 int nextX = (int) Math.round((tx + 1) * scaledTileSize + offsetX);
                 int nextY = (int) Math.round((ty + 1) * scaledTileSize + offsetY);
                 dstRect.set(screenX, screenY, nextX, nextY);
 
-                Bitmap tile = tileRepository.getTileIfCached(zoom, wrappedX, ty, this);
+                Bitmap tile = tileRepository.getTileIfCached(currentLayer, tileZoom, wrappedX, ty, this);
                 if (tile != null && !tile.isRecycled()) {
                     srcRect.set(0, 0, tile.getWidth(), tile.getHeight());
                     canvas.drawBitmap(tile, srcRect, dstRect, tilePaint);
-                } else if (!drawParentFallback(canvas, zoom, wrappedX, ty, dstRect)) {
+                } else if (!drawParentFallback(canvas, currentLayer, tileZoom, wrappedX, ty, dstRect, 1)
+                        && !drawParentFallback(canvas, currentLayer, tileZoom, wrappedX, ty, dstRect, 2)) {
                     canvas.drawRect(dstRect, gridPaint);
                     canvas.drawLine(screenX, screenY, nextX, screenY, gridPaint);
                     canvas.drawLine(screenX, screenY, screenX, nextY, gridPaint);
@@ -462,45 +498,67 @@ public final class QiblaMapView extends View implements
             }
         }
 
-        float rayLength = Math.max(width, height) * 0.42f;
+        float edgeSpan = (float) Math.hypot(width, height) * 0.52f;
 
-        // North marker when map is rotated
         if (mapRotationDeg != 0f) {
             float nx = cx;
-            float ny = cy - rayLength * 0.88f;
+            float ny = cy - Math.min(width, height) * 0.38f;
             canvas.drawText("N", nx, ny, northTextPaint);
         }
 
-        // Sun direction indicator (daylight outdoor cross-check)
+        // Sun direction indicator
         if (hasPosition && hasSun) {
             double sRad = Math.toRadians(sunAzimuthDeg);
-            float sx = cx + (float) (Math.sin(sRad) * rayLength * 0.78f);
-            float sy = cy - (float) (Math.cos(sRad) * rayLength * 0.78f);
+            float sunDist = Math.min(width, height) * 0.34f;
+            float sx = cx + (float) (Math.sin(sRad) * sunDist);
+            float sy = cy - (float) (Math.cos(sRad) * sunDist);
             canvas.drawLine(cx, cy, sx, sy, sunLinePaint);
             canvas.drawCircle(sx, sy, dp(7f), sunDiscPaint);
         }
 
-        // Qibla ray over the street map
+        // Qibla arrow to viewport edge OR directly to Kaaba pin if visible
         if (hasPosition) {
-            double qRad = Math.toRadians(qiblaBearingDeg);
-            float qx = cx + (float) (Math.sin(qRad) * rayLength);
-            float qy = cy - (float) (Math.cos(qRad) * rayLength);
+            float kaabaX = (float) (TileMath.lonToWorldX(QiblaCalculator.KAABA.longitude, zoom) * tileDisplayScale + offsetX);
+            float kaabaY = (float) (TileMath.latToWorldY(QiblaCalculator.KAABA.latitude, zoom) * tileDisplayScale + offsetY);
+            double distToKaabaPx = Math.hypot(kaabaX - cx, kaabaY - cy);
 
-            qiblaGlowPaint.setColor(isAligned ? Color.argb(110, 46, 204, 113) : Color.argb(90, 212, 175, 55));
-            qiblaLinePaint.setColor(isAligned ? Color.rgb(46, 204, 113) : Color.rgb(212, 175, 55));
-            canvas.drawLine(cx, cy, qx, qy, qiblaGlowPaint);
-            canvas.drawLine(cx, cy, qx, qy, qiblaLinePaint);
-            drawArrowHead(canvas, qx, qy, qiblaBearingDeg,
-                    isAligned ? Color.rgb(46, 204, 113) : Color.rgb(212, 175, 55));
+            double qRad = Math.toRadians(qiblaBearingDeg);
+            float endX;
+            float endY;
+            float iconX;
+            float iconY;
+
+            if (distToKaabaPx <= edgeSpan) {
+                endX = kaabaX;
+                endY = kaabaY;
+                iconX = kaabaX;
+                iconY = kaabaY;
+            } else {
+                endX = cx + (float) (Math.sin(qRad) * edgeSpan);
+                endY = cy - (float) (Math.cos(qRad) * edgeSpan);
+                float iconDist = Math.min(width, height) * 0.36f;
+                iconX = cx + (float) (Math.sin(qRad) * iconDist);
+                iconY = cy - (float) (Math.cos(qRad) * iconDist);
+            }
+
+            int rayColor = isAligned ? Color.rgb(46, 204, 113) : Color.rgb(212, 175, 55);
+            qiblaGlowPaint.setColor(isAligned ? Color.argb(115, 46, 204, 113) : Color.argb(95, 212, 175, 55));
+            qiblaLinePaint.setColor(rayColor);
+
+            canvas.drawLine(cx, cy, endX, endY, qiblaGlowPaint);
+            canvas.drawLine(cx, cy, endX, endY, qiblaLinePaint);
+            drawArrowHead(canvas, iconX, iconY, qiblaBearingDeg, rayColor);
+            drawKaabaIcon(canvas, iconX, iconY);
         }
 
         canvas.restore();
 
-        // Phone heading ray is drawn in screen space (unless streetAlignMode is active without compass)
-        if (hasPosition && hasHeading && !streetAlignMode) {
+        // Phone heading ray in screen space when not in Compass Follow mode
+        if (hasPosition && hasHeading && !compassFollowMode) {
             double hRad = Math.toRadians(headingDeg);
-            float hx = cx + (float) (Math.sin(hRad) * rayLength * 0.70f);
-            float hy = cy - (float) (Math.cos(hRad) * rayLength * 0.70f);
+            float hLen = Math.min(width, height) * 0.32f;
+            float hx = cx + (float) (Math.sin(hRad) * hLen);
+            float hy = cy - (float) (Math.cos(hRad) * hLen);
             headingPaint.setColor(isAligned ? Color.argb(230, 46, 204, 113) : Color.argb(180, 120, 200, 255));
             canvas.drawLine(cx, cy, hx, hy, headingPaint);
         }
@@ -510,21 +568,31 @@ public final class QiblaMapView extends View implements
         canvas.drawCircle(cx, cy, dp(10f), pinStrokePaint);
     }
 
-    private boolean drawParentFallback(Canvas canvas, int z, int wrappedX, int ty, Rect target) {
-        if (z <= TileMath.MIN_ZOOM) return false;
-        int pz = z - 1;
-        int px = wrappedX >> 1;
-        int py = ty >> 1;
-        Bitmap parent = tileRepository.getCachedOnly(pz, px, py);
+    private boolean drawParentFallback(Canvas canvas, MapLayer layer, int z, int wrappedX, int ty, Rect target, int levelsUp) {
+        int pz = z - levelsUp;
+        if (pz < TileMath.MIN_ZOOM) return false;
+        int px = wrappedX >> levelsUp;
+        int py = ty >> levelsUp;
+        Bitmap parent = tileRepository.getCachedOnly(layer, pz, px, py);
         if (parent == null || parent.isRecycled()) return false;
 
-        int halfW = parent.getWidth() / 2;
-        int halfH = parent.getHeight() / 2;
-        int sx = (wrappedX & 1) == 0 ? 0 : halfW;
-        int sy = (ty & 1) == 0 ? 0 : halfH;
-        srcRect.set(sx, sy, sx + halfW, sy + halfH);
+        int divisor = 1 << levelsUp;
+        int subW = parent.getWidth() / divisor;
+        int subH = parent.getHeight() / divisor;
+        int mask = divisor - 1;
+        int sx = (wrappedX & mask) * subW;
+        int sy = (ty & mask) * subH;
+        srcRect.set(sx, sy, sx + subW, sy + subH);
         canvas.drawBitmap(parent, srcRect, target, tilePaint);
         return true;
+    }
+
+    private void drawKaabaIcon(Canvas canvas, float x, float y) {
+        float half = dp(9f);
+        canvas.drawRect(x - half, y - half, x + half, y + half, kaabaBoxPaint);
+        canvas.drawRect(x - half, y - half, x + half, y + half, kaabaGoldPaint);
+        float bandY = y - half * 0.35f;
+        canvas.drawLine(x - half, bandY, x + half, bandY, kaabaGoldPaint);
     }
 
     private void drawArrowHead(Canvas canvas, float tipX, float tipY, double bearingDeg, int color) {

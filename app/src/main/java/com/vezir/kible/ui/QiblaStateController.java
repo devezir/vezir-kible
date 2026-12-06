@@ -3,6 +3,7 @@ package com.vezir.kible.ui;
 import com.vezir.kible.domain.QiblaCalculator;
 import com.vezir.kible.domain.SolarCalculator;
 import com.vezir.kible.domain.model.GeoPoint;
+import com.vezir.kible.domain.model.MapLayer;
 import com.vezir.kible.domain.model.QiblaResult;
 import com.vezir.kible.domain.model.SolarPosition;
 
@@ -23,7 +24,8 @@ public final class QiblaStateController {
     public boolean calibrationWarning;
     public boolean offlineMapWarning;
 
-    public boolean streetAlignMode;
+    public MapLayer currentLayer = MapLayer.OSM_STANDARD;
+    public boolean compassFollowMode;
     public float mapRotationDeg;
 
     public QiblaResult qiblaResult;
@@ -75,7 +77,7 @@ public final class QiblaStateController {
     }
 
     public boolean isAligned() {
-        if (qiblaResult == null || !hasHeading || streetAlignMode) return false;
+        if (qiblaResult == null || !hasHeading) return false;
         return Math.abs(QiblaCalculator.shortestAngleDelta(headingDeg, qiblaResult.bearingDegrees)) <= 5.0;
     }
 }

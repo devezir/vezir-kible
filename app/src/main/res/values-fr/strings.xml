@@ -23,6 +23,14 @@
     <string name="btn_recenter">Ma zone</string>
     <string name="btn_street_align">Aligner rue</string>
     <string name="btn_reset_north">Nord</string>
+    <string name="btn_layer">Calque</string>
+    <string name="dialog_choose_layer">Choisir le fond de carte</string>
+    <string name="layer_osm">Rues standard (OSM)</string>
+    <string name="layer_satellite">Satellite (Esri)</string>
+    <string name="layer_dark">Sombre (Carto)</string>
+    <string name="layer_light">Clair (Carto)</string>
+    <string name="btn_mode_free">Rotation libre</string>
+    <string name="btn_mode_compass_follow">Suivi boussole</string>
     <string name="btn_dismiss">OK</string>
     <string name="map_attribution">© OpenStreetMap</string>
 </resources>

@@ -23,6 +23,14 @@
     <string name="btn_recenter">موقعي</string>
     <string name="btn_street_align">محاذاة الشارع</string>
     <string name="btn_reset_north">إعادة للشمال</string>
+    <string name="btn_layer">الطبقة</string>
+    <string name="dialog_choose_layer">اختر خلفية الخريطة</string>
+    <string name="layer_osm">شوارع قياسية (OSM)</string>
+    <string name="layer_satellite">قمر صناعي (Esri)</string>
+    <string name="layer_dark">داكن بسيط (Carto)</string>
+    <string name="layer_light">فاتح بسيط (Carto)</string>
+    <string name="btn_mode_free">تدوير حر</string>
+    <string name="btn_mode_compass_follow">تتبع البوصلة</string>
     <string name="btn_dismiss">حسناً</string>
     <string name="btn_zoom_in">+</string>
     <string name="btn_zoom_out">−</string>

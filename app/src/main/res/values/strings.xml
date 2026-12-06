@@ -23,6 +23,14 @@
     <string name="btn_recenter">Konuma Dön</string>
     <string name="btn_street_align">Sokak Hizası</string>
     <string name="btn_reset_north">Kuzey Sıfırla</string>
+    <string name="btn_layer">Katman</string>
+    <string name="dialog_choose_layer">Harita Altlığı Seç</string>
+    <string name="layer_osm">Standart Sokak (OSM)</string>
+    <string name="layer_satellite">Uydu Görüntüsü (Esri)</string>
+    <string name="layer_dark">Koyu Sade (Carto)</string>
+    <string name="layer_light">Açık Sade (Carto)</string>
+    <string name="btn_mode_free">Serbest Döndür</string>
+    <string name="btn_mode_compass_follow">Pusula Takibi</string>
     <string name="btn_dismiss">Tamam</string>
     <string name="btn_zoom_in">+</string>
     <string name="btn_zoom_out">−</string>

@@ -1,6 +1,7 @@
 package com.vezir.kible.domain;
 
 import com.vezir.kible.domain.model.GeoPoint;
+import com.vezir.kible.domain.model.MapLayer;
 import com.vezir.kible.domain.model.QiblaResult;
 import com.vezir.kible.domain.model.SolarPosition;
 
@@ -20,6 +21,7 @@ public final class DomainTestRunner {
         testTileMathRoundTrip();
         testLowPassFilterWrapAround();
         testSolarAzimuthNoonAndNight();
+        testMapLayerUrls();
         System.out.println("ALL DOMAIN TESTS PASSED (" + passed + " assertions)");
     }
 
@@ -62,6 +64,13 @@ public final class DomainTestRunner {
         GeoPoint back = TileMath.worldToGeo(wx, wy, z);
         assertRange("Roundtrip lat", back.latitude, ist.latitude - 0.0001, ist.latitude + 0.0001);
         assertRange("Roundtrip lon", back.longitude, ist.longitude - 0.0001, ist.longitude + 0.0001);
+
+        float fz = 20.6f;
+        double fwx = TileMath.lonToWorldX(ist.longitude, fz);
+        double fwy = TileMath.latToWorldY(ist.latitude, fz);
+        GeoPoint fback = TileMath.worldToGeo(fwx, fwy, fz);
+        assertRange("Fractional roundtrip lat", fback.latitude, ist.latitude - 0.0001, ist.latitude + 0.0001);
+        assertRange("Fractional roundtrip lon", fback.longitude, ist.longitude - 0.0001, ist.longitude + 0.0001);
     }
 
     private static void testLowPassFilterWrapAround() {
@@ -72,15 +81,21 @@ public final class DomainTestRunner {
     }
 
     private static void testSolarAzimuthNoonAndNight() {
-        // 2026-06-21T10:04:00Z -> ~13:04 TRT (solar noon in Istanbul, 28.9784E)
         long noonUtcMillis = 1782036240000L;
         SolarPosition noon = SolarCalculator.calculate(new GeoPoint(41.0082, 28.9784), noonUtcMillis);
         assertTrue("Sun is above horizon at noon", noon.isDaylight());
         assertRange("Noon sun azimuth near South (~180)", noon.azimuthDegrees, 155.0, 205.0);
 
-        // 12 hours later -> midnight in Istanbul
         SolarPosition night = SolarCalculator.calculate(new GeoPoint(41.0082, 28.9784), noonUtcMillis + 43200000L);
         assertTrue("Sun is below horizon at midnight", !night.isDaylight());
+    }
+
+    private static void testMapLayerUrls() {
+        String osmUrl = MapLayer.OSM_STANDARD.formatUrl(15, 100, 200);
+        assertTrue("OSM z/x/y order", osmUrl.endsWith("/15/100/200.png"));
+        String esriUrl = MapLayer.ESRI_SATELLITE.formatUrl(15, 100, 200);
+        assertTrue("Esri z/y/x order", esriUrl.endsWith("/15/200/100"));
+        assertTrue("Layer lookup", MapLayer.fromId("carto_dark") == MapLayer.CARTO_DARK);
     }
 
     private static void assertRange(String name, double actual, double min, double max) {

@@ -23,6 +23,14 @@
     <string name="btn_recenter">Mein Bereich</string>
     <string name="btn_street_align">Straßenausrichtung</string>
     <string name="btn_reset_north">Nord zurücksetzen</string>
+    <string name="btn_layer">Ebene</string>
+    <string name="dialog_choose_layer">Kartenebene wählen</string>
+    <string name="layer_osm">Standardstraße (OSM)</string>
+    <string name="layer_satellite">Satellit (Esri)</string>
+    <string name="layer_dark">Dunkel (Carto)</string>
+    <string name="layer_light">Hell (Carto)</string>
+    <string name="btn_mode_free">Frei drehen</string>
+    <string name="btn_mode_compass_follow">Kompass-Folgen</string>
     <string name="btn_dismiss">Verstanden</string>
     <string name="map_attribution">© OpenStreetMap</string>
 </resources>

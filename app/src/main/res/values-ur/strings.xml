@@ -23,6 +23,14 @@
     <string name="btn_recenter">میرا علاقہ</string>
     <string name="btn_street_align">اسٹریٹ الائن</string>
     <string name="btn_reset_north">شمال</string>
+    <string name="btn_layer">تہہ</string>
+    <string name="dialog_choose_layer">نقشے کی تہہ منتخب کریں</string>
+    <string name="layer_osm">معیاری سڑکیں (OSM)</string>
+    <string name="layer_satellite">سیٹلائٹ (Esri)</string>
+    <string name="layer_dark">ڈارک سادہ (Carto)</string>
+    <string name="layer_light">لائٹ سادہ (Carto)</string>
+    <string name="btn_mode_free">آزاد گھماؤ</string>
+    <string name="btn_mode_compass_follow">قطب نما فالو</string>
     <string name="btn_dismiss">ٹھیک ہے</string>
     <string name="map_attribution">© OpenStreetMap</string>
 </resources>

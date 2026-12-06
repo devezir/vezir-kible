@@ -3,13 +3,16 @@ package com.vezir.kible.domain;
 import com.vezir.kible.domain.model.GeoPoint;
 
 /**
- * Web Mercator (EPSG:3857) slippy-map tile and pixel coordinate math.
+ * Web Mercator (EPSG:3857) slippy-map tile and pixel coordinate math,
+ * supporting both integer tile zoom and continuous fractional over-zoom.
  */
 public final class TileMath {
 
     public static final int TILE_SIZE = 256;
     public static final int MIN_ZOOM = 3;
-    public static final int MAX_ZOOM = 19;
+    public static final int MAX_ZOOM = 22;
+    public static final float MIN_ZOOM_F = 3.0f;
+    public static final float MAX_ZOOM_F = 22.0f;
     private static final double MAX_LAT = 85.05112878;
 
     private TileMath() {
@@ -32,32 +35,38 @@ public final class TileMath {
         return zoom;
     }
 
-    public static double lonToWorldX(double lon, int zoom) {
-        double mapSize = (double) (1 << zoom) * TILE_SIZE;
+    public static float clampZoom(float zoom) {
+        if (zoom < MIN_ZOOM_F) return MIN_ZOOM_F;
+        if (zoom > MAX_ZOOM_F) return MAX_ZOOM_F;
+        return zoom;
+    }
+
+    public static double lonToWorldX(double lon, float zoom) {
+        double mapSize = Math.pow(2.0, zoom) * TILE_SIZE;
         return ((wrapLongitude(lon) + 180.0) / 360.0) * mapSize;
     }
 
-    public static double latToWorldY(double lat, int zoom) {
+    public static double latToWorldY(double lat, float zoom) {
         double clamped = clampLatitude(lat);
         double rad = Math.toRadians(clamped);
         double merc = Math.log(Math.tan(rad) + 1.0 / Math.cos(rad));
-        double mapSize = (double) (1 << zoom) * TILE_SIZE;
+        double mapSize = Math.pow(2.0, zoom) * TILE_SIZE;
         return ((1.0 - merc / Math.PI) / 2.0) * mapSize;
     }
 
-    public static double worldXToLon(double worldX, int zoom) {
-        double mapSize = (double) (1 << zoom) * TILE_SIZE;
+    public static double worldXToLon(double worldX, float zoom) {
+        double mapSize = Math.pow(2.0, zoom) * TILE_SIZE;
         return wrapLongitude((worldX / mapSize) * 360.0 - 180.0);
     }
 
-    public static double worldYToLat(double worldY, int zoom) {
-        double mapSize = (double) (1 << zoom) * TILE_SIZE;
+    public static double worldYToLat(double worldY, float zoom) {
+        double mapSize = Math.pow(2.0, zoom) * TILE_SIZE;
         double clampedY = Math.max(0.0, Math.min(mapSize, worldY));
         double n = Math.PI - 2.0 * Math.PI * clampedY / mapSize;
         return clampLatitude(Math.toDegrees(Math.atan(Math.sinh(n))));
     }
 
-    public static GeoPoint worldToGeo(double worldX, double worldY, int zoom) {
+    public static GeoPoint worldToGeo(double worldX, double worldY, float zoom) {
         return new GeoPoint(worldYToLat(worldY, zoom), worldXToLon(worldX, zoom));
     }
 

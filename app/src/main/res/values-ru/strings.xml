@@ -23,6 +23,14 @@
     <string name="btn_recenter">Мой район</string>
     <string name="btn_street_align">По улице</string>
     <string name="btn_reset_north">Север</string>
+    <string name="btn_layer">Слой</string>
+    <string name="dialog_choose_layer">Выбор карты</string>
+    <string name="layer_osm">Обычная (OSM)</string>
+    <string name="layer_satellite">Спутник (Esri)</string>
+    <string name="layer_dark">Тёмная (Carto)</string>
+    <string name="layer_light">Светлая (Carto)</string>
+    <string name="btn_mode_free">Свободный поворот</string>
+    <string name="btn_mode_compass_follow">По компасу</string>
     <string name="btn_dismiss">Понятно</string>
     <string name="map_attribution">© OpenStreetMap</string>
 </resources>

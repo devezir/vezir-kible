@@ -13,7 +13,7 @@ import java.io.IOException;
  */
 public final class DiskTileCache {
 
-    private static final long MAX_CACHE_BYTES = 24L * 1024L * 1024L; // 24 MB
+    private static final long MAX_CACHE_BYTES = 36L * 1024L * 1024L; // 36 MB
     private final File cacheDir;
     private final Object lock = new Object();
 

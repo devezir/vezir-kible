@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory;
 import android.os.Handler;
 import android.os.Looper;
 
+import com.vezir.kible.domain.model.MapLayer;
 import com.vezir.kible.platform.NetworkCompat;
 
 import java.util.HashSet;
@@ -16,8 +17,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Two-level (heap-aware memory LRU + disk) asynchronous OSM tile repository
- * with parent-zoom fallback and offline/TLS failure reporting.
+ * Two-level (heap-aware memory LRU + disk) asynchronous multi-layer tile repository.
  */
 public final class TileRepository {
 
@@ -49,8 +49,8 @@ public final class TileRepository {
         return 144;
     }
 
-    public Bitmap getCachedOnly(int zoom, int tileX, int tileY) {
-        String key = zoom + "_" + tileX + "_" + tileY;
+    public Bitmap getCachedOnly(MapLayer layer, int zoom, int tileX, int tileY) {
+        String key = makeKey(layer, zoom, tileX, tileY);
         synchronized (memoryCache) {
             Bitmap mem = memoryCache.get(key);
             if (mem != null && !mem.isRecycled()) {
@@ -60,13 +60,13 @@ public final class TileRepository {
         return null;
     }
 
-    public Bitmap getTileIfCached(int zoom, int tileX, int tileY, TileCallback callback) {
-        Bitmap mem = getCachedOnly(zoom, tileX, tileY);
+    public Bitmap getTileIfCached(MapLayer layer, int zoom, int tileX, int tileY, TileCallback callback) {
+        Bitmap mem = getCachedOnly(layer, zoom, tileX, tileY);
         if (mem != null) {
             return mem;
         }
 
-        String key = zoom + "_" + tileX + "_" + tileY;
+        String key = makeKey(layer, zoom, tileX, tileY);
         synchronized (inFlight) {
             if (inFlight.contains(key) || failedKeys.contains(key)) {
                 return null;
@@ -74,7 +74,7 @@ public final class TileRepository {
             inFlight.add(key);
         }
 
-        executor.execute(new TileLoadTask(this, key, zoom, tileX, tileY, callback));
+        executor.execute(new TileLoadTask(this, layer, key, zoom, tileX, tileY, callback));
         return null;
     }
 
@@ -86,6 +86,10 @@ public final class TileRepository {
 
     public void shutdown() {
         executor.shutdownNow();
+    }
+
+    private static String makeKey(MapLayer layer, int zoom, int tileX, int tileY) {
+        return layer.id + "_" + zoom + "_" + tileX + "_" + tileY;
     }
 
     private static final class MemoryTileCache extends LinkedHashMap<String, Bitmap> {
@@ -104,14 +108,16 @@ public final class TileRepository {
 
     private static final class TileLoadTask implements Runnable {
         private final TileRepository repo;
+        private final MapLayer layer;
         private final String key;
         private final int zoom;
         private final int tileX;
         private final int tileY;
         private final TileCallback callback;
 
-        TileLoadTask(TileRepository repo, String key, int zoom, int tileX, int tileY, TileCallback callback) {
+        TileLoadTask(TileRepository repo, MapLayer layer, String key, int zoom, int tileX, int tileY, TileCallback callback) {
             this.repo = repo;
+            this.layer = layer;
             this.key = key;
             this.zoom = zoom;
             this.tileX = tileX;
@@ -128,7 +134,7 @@ public final class TileRepository {
                         markFailed(true);
                         return;
                     }
-                    bytes = repo.downloader.download(zoom, tileX, tileY);
+                    bytes = repo.downloader.download(layer, zoom, tileX, tileY);
                     if (bytes != null) {
                         repo.diskCache.put(key, bytes);
                     }
