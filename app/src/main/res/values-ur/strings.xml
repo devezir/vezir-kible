@@ -4,6 +4,8 @@
     <string name="qibla_angle_label">قبلہ: %1$d°</string>
     <string name="qibla_angle_unknown">قبلہ: --°</string>
     <string name="heading_angle_label">قطب نما: %1$d°</string>
+    <string name="heading_waiting">قطب نما: انتظار…</string>
+    <string name="heading_unavailable">قطب نما: دستیاب نہیں</string>
     <string name="sun_angle_label">سورج: %1$d°</string>
     <string name="distance_km">فاصلہ: %1$.1f کلومیٹر</string>
     <string name="distance_m">فاصلہ: %1$d میٹر</string>
@@ -29,8 +31,13 @@
     <string name="layer_satellite">سیٹلائٹ (Esri)</string>
     <string name="layer_dark">ڈارک سادہ (Carto)</string>
     <string name="layer_light">لائٹ سادہ (Carto)</string>
-    <string name="btn_mode_free">آزاد گھماؤ</string>
-    <string name="btn_mode_compass_follow">قطب نما فالو</string>
+    <string name="btn_sensor">سینسر</string>
+    <string name="dialog_choose_sensor">قطب نما سینسر موڈ</string>
+    <string name="sensor_auto">آٹو (تجویز کردہ)</string>
+    <string name="sensor_rotation">فیوژن / جائرو</string>
+    <string name="sensor_accel_mag">کلاسک (ایکسل + میگ)</string>
+    <string name="btn_mode_free">نقشہ: دستی</string>
+    <string name="btn_mode_compass_follow">نقشہ: آٹو</string>
     <string name="btn_dismiss">ٹھیک ہے</string>
     <string name="map_attribution">© OpenStreetMap</string>
 </resources>

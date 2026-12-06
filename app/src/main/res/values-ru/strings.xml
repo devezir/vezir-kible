@@ -4,6 +4,8 @@
     <string name="qibla_angle_label">Кибла: %1$d°</string>
     <string name="qibla_angle_unknown">Кибла: --°</string>
     <string name="heading_angle_label">Компас: %1$d°</string>
+    <string name="heading_waiting">Компас: ожидание…</string>
+    <string name="heading_unavailable">Компас: нет</string>
     <string name="sun_angle_label">Солнце: %1$d°</string>
     <string name="distance_km">Расстояние: %1$.1f км</string>
     <string name="distance_m">Расстояние: %1$d м</string>
@@ -29,8 +31,13 @@
     <string name="layer_satellite">Спутник (Esri)</string>
     <string name="layer_dark">Тёмная (Carto)</string>
     <string name="layer_light">Светлая (Carto)</string>
-    <string name="btn_mode_free">Свободный поворот</string>
-    <string name="btn_mode_compass_follow">По компасу</string>
+    <string name="btn_sensor">Датчик</string>
+    <string name="dialog_choose_sensor">Режим датчика компаса</string>
+    <string name="sensor_auto">Авто (рекомендуется)</string>
+    <string name="sensor_rotation">Фьюжн / Гироскоп</string>
+    <string name="sensor_accel_mag">Классический (Аксель+Магн)</string>
+    <string name="btn_mode_free">Карта: Ручной</string>
+    <string name="btn_mode_compass_follow">Карта: Авто</string>
     <string name="btn_dismiss">Понятно</string>
     <string name="map_attribution">© OpenStreetMap</string>
 </resources>

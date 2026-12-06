@@ -61,6 +61,7 @@ public final class QiblaMapView extends View implements
     private boolean hasSun = false;
     private boolean compassFollowMode = false;
     private float mapRotationDeg = 0f;
+    private float accuracyMeters = -1f;
 
     private MapInteractionListener interactionListener;
     private VelocityTracker velocityTracker;
@@ -88,6 +89,8 @@ public final class QiblaMapView extends View implements
     private final Paint northTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pinFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint pinStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint accuracyFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint accuracyStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint kaabaBoxPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint kaabaGoldPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -148,6 +151,13 @@ public final class QiblaMapView extends View implements
         pinStrokePaint.setStyle(Paint.Style.STROKE);
         pinStrokePaint.setStrokeWidth(dp(3f));
 
+        accuracyFillPaint.setColor(Color.argb(38, 76, 175, 80));
+        accuracyFillPaint.setStyle(Paint.Style.FILL);
+
+        accuracyStrokePaint.setColor(Color.argb(120, 76, 175, 80));
+        accuracyStrokePaint.setStyle(Paint.Style.STROKE);
+        accuracyStrokePaint.setStrokeWidth(dp(1.5f));
+
         kaabaBoxPaint.setColor(Color.rgb(24, 24, 24));
         kaabaBoxPaint.setStyle(Paint.Style.FILL);
 
@@ -203,6 +213,11 @@ public final class QiblaMapView extends View implements
 
     public float getMapRotationDeg() {
         return mapRotationDeg;
+    }
+
+    public void setAccuracyMeters(float accuracyMeters) {
+        this.accuracyMeters = accuracyMeters;
+        invalidate();
     }
 
     public void updateOverlays(
@@ -561,6 +576,17 @@ public final class QiblaMapView extends View implements
             float hy = cy - (float) (Math.cos(hRad) * hLen);
             headingPaint.setColor(isAligned ? Color.argb(230, 46, 204, 113) : Color.argb(180, 120, 200, 255));
             canvas.drawLine(cx, cy, hx, hy, headingPaint);
+        }
+
+        // Accuracy circle around center pin when live GPS/Network fix is active
+        if (hasPosition && accuracyMeters > 0f) {
+            double metersPerPixel = (156543.03392 * Math.cos(Math.toRadians(center.latitude)))
+                    / (Math.pow(2.0, zoom) * tileDisplayScale);
+            float radiusPx = (float) (accuracyMeters / Math.max(0.01, metersPerPixel));
+            if (radiusPx > dp(12f) && radiusPx < Math.max(width, height) * 0.45f) {
+                canvas.drawCircle(cx, cy, radiusPx, accuracyFillPaint);
+                canvas.drawCircle(cx, cy, radiusPx, accuracyStrokePaint);
+            }
         }
 
         // Center pin representing current/manual position

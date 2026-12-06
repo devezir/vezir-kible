@@ -4,6 +4,8 @@
     <string name="qibla_angle_label">Kiblat: %1$d°</string>
     <string name="qibla_angle_unknown">Kiblat: --°</string>
     <string name="heading_angle_label">Kompas: %1$d°</string>
+    <string name="heading_waiting">Kompas: Menunggu…</string>
+    <string name="heading_unavailable">Kompas: Tidak ada</string>
     <string name="sun_angle_label">Matahari: %1$d°</string>
     <string name="distance_km">Jarak: %1$.1f km</string>
     <string name="distance_m">Jarak: %1$d m</string>
@@ -29,8 +31,13 @@
     <string name="layer_satellite">Satelit (Esri)</string>
     <string name="layer_dark">Gelap Minimal (Carto)</string>
     <string name="layer_light">Terang Minimal (Carto)</string>
-    <string name="btn_mode_free">Putar Bebas</string>
-    <string name="btn_mode_compass_follow">Ikuti Kompas</string>
+    <string name="btn_sensor">Sensor</string>
+    <string name="dialog_choose_sensor">Mode Sensor Kompas</string>
+    <string name="sensor_auto">Otomatis (Disarankan)</string>
+    <string name="sensor_rotation">Fusi / Giroskop</string>
+    <string name="sensor_accel_mag">Klasik (Aksel. + Mag.)</string>
+    <string name="btn_mode_free">Peta: Manual</string>
+    <string name="btn_mode_compass_follow">Peta: Otomatis</string>
     <string name="btn_dismiss">Mengerti</string>
     <string name="map_attribution">© OpenStreetMap</string>
 </resources>

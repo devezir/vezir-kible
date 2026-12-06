@@ -16,6 +16,7 @@ public final class QiblaStateController {
 
     public GeoPoint activePoint;
     public GeoPoint lastCoarsePoint;
+    public float accuracyMeters = -1f;
     public boolean manualPinActive;
     public boolean locationMovedFar;
 
@@ -37,31 +38,36 @@ public final class QiblaStateController {
         recalculate();
     }
 
-    public void onCoarseLocation(GeoPoint coarse) {
-        this.lastCoarsePoint = coarse;
+    public void onLocationFix(GeoPoint point, float accuracy) {
+        this.lastCoarsePoint = point;
         if (manualPinActive && activePoint != null) {
-            double moved = QiblaCalculator.haversineMeters(activePoint, coarse);
+            double moved = QiblaCalculator.haversineMeters(activePoint, point);
             locationMovedFar = moved > LOCATION_MOVED_THRESHOLD_METERS;
             return;
         }
-        this.activePoint = coarse;
+        this.activePoint = point;
+        this.accuracyMeters = accuracy;
         this.locationMovedFar = false;
         recalculate();
     }
 
     public void onManualPinMoved(GeoPoint newPoint) {
         this.activePoint = newPoint;
+        this.accuracyMeters = -1f;
         this.manualPinActive = true;
         this.locationMovedFar = false;
         recalculate();
     }
 
-    public boolean recenterToCoarse(GeoPoint fallbackCoarse) {
-        GeoPoint target = lastCoarsePoint != null ? lastCoarsePoint : fallbackCoarse;
+    public boolean recenterToCoarse(GeoPoint fallbackPoint, float fallbackAccuracy) {
+        GeoPoint target = lastCoarsePoint != null ? lastCoarsePoint : fallbackPoint;
         if (target == null) return false;
         this.manualPinActive = false;
         this.locationMovedFar = false;
         this.activePoint = target;
+        if (fallbackAccuracy > 0f) {
+            this.accuracyMeters = fallbackAccuracy;
+        }
         recalculate();
         return true;
     }

@@ -4,6 +4,8 @@
     <string name="qibla_angle_label">قبله: %1$d°</string>
     <string name="qibla_angle_unknown">قبله: --°</string>
     <string name="heading_angle_label">قطب‌نما: %1$d°</string>
+    <string name="heading_waiting">قطب‌نما: در انتظار…</string>
+    <string name="heading_unavailable">قطب‌نما: ندارد</string>
     <string name="sun_angle_label">خورشید: %1$d°</string>
     <string name="distance_km">فاصله: %1$.1f کیلومتر</string>
     <string name="distance_m">فاصله: %1$d متر</string>
@@ -29,8 +31,13 @@
     <string name="layer_satellite">ماهواره‌ای (Esri)</string>
     <string name="layer_dark">تیره ساده (Carto)</string>
     <string name="layer_light">روشن ساده (Carto)</string>
-    <string name="btn_mode_free">چرخش آزاد</string>
-    <string name="btn_mode_compass_follow">پیگیری قطب‌نما</string>
+    <string name="btn_sensor">حسگر</string>
+    <string name="dialog_choose_sensor">حالت حسگر قطب‌نما</string>
+    <string name="sensor_auto">خودکار (پیشنهادی)</string>
+    <string name="sensor_rotation">فیوژن / ژیروسکوپ</string>
+    <string name="sensor_accel_mag">کلاسیک (شتاب + مغناطیس)</string>
+    <string name="btn_mode_free">نقشه: دستی</string>
+    <string name="btn_mode_compass_follow">نقشه: خودکار</string>
     <string name="btn_dismiss">باشه</string>
     <string name="map_attribution">© OpenStreetMap</string>
 </resources>

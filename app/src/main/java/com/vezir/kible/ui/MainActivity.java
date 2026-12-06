@@ -45,6 +45,8 @@ public final class MainActivity extends Activity implements
         CompassSensorManager.Listener {
 
     private static final long ALIGNMENT_VIBRATION_COOLDOWN_MS = 4000L;
+    private static final int DIALOG_LAYER = 1;
+    private static final int DIALOG_SENSOR = 2;
 
     private AppPreferences prefs;
     private TileRepository tileRepository;
@@ -72,10 +74,12 @@ public final class MainActivity extends Activity implements
     private Button btnZoomOut;
     private Button btnRecenter;
     private Button btnLayer;
+    private Button btnSensor;
     private Button btnRotationMode;
     private Button btnResetNorth;
     private Button btnDismissOnboarding;
 
+    private int activeDialogType;
     private boolean wasAligned;
     private long lastVibrateMs;
 
@@ -87,6 +91,7 @@ public final class MainActivity extends Activity implements
         tileRepository = new TileRepository(this);
         locationProvider = new CoarseLocationProvider(this);
         compassManager = new CompassSensorManager(this);
+        compassManager.setMode(prefs.getSensorMode());
         vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
 
         state.currentLayer = prefs.getMapLayer();
@@ -101,8 +106,8 @@ public final class MainActivity extends Activity implements
 
         refreshAllUi();
 
-        if (!PermissionCompat.hasCoarseLocationPermission(this)) {
-            PermissionCompat.requestCoarseLocation(this);
+        if (!PermissionCompat.hasLocationPermission(this)) {
+            PermissionCompat.requestLocation(this);
         }
     }
 
@@ -128,7 +133,7 @@ public final class MainActivity extends Activity implements
         tileRepository.clearMemoryFailures();
         state.offlineMapWarning = !NetworkCompat.isOnline(this) || NetworkCompat.isLegacyTlsUnsupported();
 
-        if (PermissionCompat.hasCoarseLocationPermission(this)) {
+        if (PermissionCompat.hasLocationPermission(this)) {
             btnGrantPermission.setVisibility(View.GONE);
             locationProvider.start(this);
         } else {
@@ -161,9 +166,9 @@ public final class MainActivity extends Activity implements
     }
 
     @Override
-    public void onCoarseLocation(GeoPoint point) {
+    public void onLocationFix(GeoPoint point, float accuracyMeters) {
         boolean hadPosition = state.activePoint != null;
-        state.onCoarseLocation(point);
+        state.onLocationFix(point, accuracyMeters);
         if (!state.manualPinActive) {
             prefs.savePosition(point, false);
             if (!hadPosition && mapView.getZoom() < 12f) {
@@ -171,6 +176,7 @@ public final class MainActivity extends Activity implements
                 prefs.saveZoomFloat(AppPreferences.DEFAULT_ZOOM_WITH_POS);
             }
             mapView.setCenter(point, true);
+            mapView.setAccuracyMeters(accuracyMeters);
             compassManager.updateDeclination(point);
         }
         refreshAllUi();
@@ -198,6 +204,7 @@ public final class MainActivity extends Activity implements
     public void onCenterChanged(GeoPoint newCenter, boolean fromUserDrag) {
         if (fromUserDrag) {
             state.onManualPinMoved(newCenter);
+            mapView.setAccuracyMeters(-1f);
             compassManager.updateDeclination(newCenter);
             refreshAllUi();
         }
@@ -242,12 +249,13 @@ public final class MainActivity extends Activity implements
             mapView.setZoom(z);
             prefs.saveZoomFloat(z);
         } else if (v == btnRecenter) {
-            if (state.recenterToCoarse(locationProvider.getLastKnownCoarse())) {
+            if (state.recenterToCoarse(locationProvider.getLastKnownPoint(), locationProvider.getLastKnownAccuracy())) {
                 prefs.savePosition(state.activePoint, false);
                 if (mapView.getZoom() < 12f) {
                     mapView.setZoom(AppPreferences.DEFAULT_ZOOM_WITH_POS);
                 }
                 mapView.setCenter(state.activePoint, true);
+                mapView.setAccuracyMeters(state.accuracyMeters);
                 compassManager.updateDeclination(state.activePoint);
             }
             tileRepository.clearMemoryFailures();
@@ -255,6 +263,8 @@ public final class MainActivity extends Activity implements
             refreshAllUi();
         } else if (v == btnLayer) {
             showLayerPickerDialog();
+        } else if (v == btnSensor) {
+            showSensorPickerDialog();
         } else if (v == btnRotationMode) {
             state.compassFollowMode = !state.compassFollowMode;
             prefs.saveCompassFollowMode(state.compassFollowMode);
@@ -262,6 +272,7 @@ public final class MainActivity extends Activity implements
             if (state.compassFollowMode && state.hasHeading) {
                 state.mapRotationDeg = ((-state.headingDeg % 360f) + 360f) % 360f;
                 mapView.setMapRotationDeg(state.mapRotationDeg);
+                btnResetNorth.setVisibility(state.mapRotationDeg != 0f ? View.VISIBLE : View.GONE);
             }
             updateRotationButtonUi();
             refreshCompassAndOverlays();
@@ -274,7 +285,7 @@ public final class MainActivity extends Activity implements
             btnResetNorth.setVisibility(View.GONE);
             updateRotationButtonUi();
         } else if (v == btnGrantPermission) {
-            PermissionCompat.requestCoarseLocation(this);
+            PermissionCompat.requestLocation(this);
         } else if (v == btnDismissOnboarding) {
             prefs.setOnboardingDismissed();
             onboardingCard.setVisibility(View.GONE);
@@ -289,17 +300,28 @@ public final class MainActivity extends Activity implements
 
     @Override
     public void onClick(DialogInterface dialog, int which) {
-        if (which >= 0 && which < MapLayer.ALL.length) {
-            state.currentLayer = MapLayer.ALL[which];
-            prefs.saveMapLayer(state.currentLayer);
-            mapView.setMapLayer(state.currentLayer);
-            tileRepository.clearMemoryFailures();
-            txtAttribution.setText(state.currentLayer.attributionText);
-            dialog.dismiss();
+        if (activeDialogType == DIALOG_LAYER) {
+            if (which >= 0 && which < MapLayer.ALL.length) {
+                state.currentLayer = MapLayer.ALL[which];
+                prefs.saveMapLayer(state.currentLayer);
+                mapView.setMapLayer(state.currentLayer);
+                tileRepository.clearMemoryFailures();
+                txtAttribution.setText(state.currentLayer.attributionText);
+            }
+        } else if (activeDialogType == DIALOG_SENSOR) {
+            if (which >= 0 && which <= 2) {
+                prefs.saveSensorMode(which);
+                compassManager.setMode(which);
+                state.hasHeading = false;
+                compassManager.start(this);
+                refreshCompassAndOverlays();
+            }
         }
+        dialog.dismiss();
     }
 
     private void showLayerPickerDialog() {
+        activeDialogType = DIALOG_LAYER;
         String[] items = new String[]{
                 getString(R.string.layer_osm),
                 getString(R.string.layer_satellite),
@@ -319,13 +341,32 @@ public final class MainActivity extends Activity implements
                 .show();
     }
 
+    private void showSensorPickerDialog() {
+        activeDialogType = DIALOG_SENSOR;
+        String[] items = new String[]{
+                getString(R.string.sensor_auto),
+                getString(R.string.sensor_rotation),
+                getString(R.string.sensor_accel_mag)
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dialog_choose_sensor)
+                .setSingleChoiceItems(items, compassManager.getMode(), this)
+                .show();
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == PermissionCompat.REQUEST_COARSE_LOCATION) {
-            boolean granted = grantResults != null
-                    && grantResults.length > 0
-                    && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (requestCode == PermissionCompat.REQUEST_LOCATION) {
+            boolean granted = false;
+            if (grantResults != null) {
+                for (int i = 0; i < grantResults.length; i++) {
+                    if (grantResults[i] == PackageManager.PERMISSION_GRANTED) {
+                        granted = true;
+                        break;
+                    }
+                }
+            }
             btnGrantPermission.setVisibility(granted ? View.GONE : View.VISIBLE);
             if (granted) {
                 onResume();
@@ -432,7 +473,10 @@ public final class MainActivity extends Activity implements
         btnLayer = createActionButton(getString(R.string.btn_layer), 12f);
         btnLayer.setOnClickListener(this);
 
-        btnRotationMode = createActionButton(getString(R.string.btn_mode_free), 12f);
+        btnSensor = createActionButton(getString(R.string.btn_sensor), 12f);
+        btnSensor.setOnClickListener(this);
+
+        btnRotationMode = createActionButton(getString(R.string.btn_mode_compass_follow), 12f);
         btnRotationMode.setOnClickListener(this);
         updateRotationButtonUi();
 
@@ -443,11 +487,12 @@ public final class MainActivity extends Activity implements
         LinearLayout.LayoutParams btnLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT);
-        btnLp.setMargins(0, 0, 0, dp(8));
+        btnLp.setMargins(0, 0, 0, dp(7));
         zoomControls.addView(btnZoomIn, btnLp);
         zoomControls.addView(btnZoomOut, btnLp);
         zoomControls.addView(btnRecenter, btnLp);
         zoomControls.addView(btnLayer, btnLp);
+        zoomControls.addView(btnSensor, btnLp);
         zoomControls.addView(btnRotationMode, btnLp);
         zoomControls.addView(btnResetNorth);
 
@@ -533,13 +578,18 @@ public final class MainActivity extends Activity implements
     }
 
     private void refreshCompassAndOverlays() {
-        if (state.hasHeading) {
+        if (!compassManager.isCompassAvailable()) {
+            txtHeadingAngle.setText(R.string.heading_unavailable);
+            txtHeadingAngle.setTextColor(Color.rgb(255, 140, 140));
+        } else if (state.hasHeading) {
             int roundedHeading = (int) Math.round(state.headingDeg) % 360;
             txtHeadingAngle.setText(getString(R.string.heading_angle_label, roundedHeading));
-            txtHeadingAngle.setVisibility(View.VISIBLE);
+            txtHeadingAngle.setTextColor(Color.rgb(170, 220, 200));
         } else {
-            txtHeadingAngle.setVisibility(View.INVISIBLE);
+            txtHeadingAngle.setText(R.string.heading_waiting);
+            txtHeadingAngle.setTextColor(Color.rgb(255, 224, 130));
         }
+        txtHeadingAngle.setVisibility(View.VISIBLE);
 
         boolean aligned = state.isAligned();
         txtAligned.setVisibility(aligned ? View.VISIBLE : View.GONE);
@@ -580,7 +630,7 @@ public final class MainActivity extends Activity implements
             txtStatus.setText(R.string.status_location_moved);
         } else if (state.manualPinActive) {
             txtStatus.setText(R.string.status_manual_pin);
-        } else if (state.activePoint == null && !PermissionCompat.hasCoarseLocationPermission(this)) {
+        } else if (state.activePoint == null && !PermissionCompat.hasLocationPermission(this)) {
             txtStatus.setText(R.string.status_permission_needed);
         } else if (state.activePoint == null) {
             txtStatus.setText(R.string.status_waiting_location);

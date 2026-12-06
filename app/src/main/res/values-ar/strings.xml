@@ -4,6 +4,8 @@
     <string name="qibla_angle_label">القبلة: %1$d°</string>
     <string name="qibla_angle_unknown">القبلة: --°</string>
     <string name="heading_angle_label">البوصلة: %1$d°</string>
+    <string name="heading_waiting">البوصلة: انتظار…</string>
+    <string name="heading_unavailable">البوصلة: لا يوجد</string>
     <string name="sun_angle_label">الشمس: %1$d°</string>
     <string name="distance_km">المسافة: %1$.1f كم</string>
     <string name="distance_m">المسافة: %1$d م</string>
@@ -29,8 +31,13 @@
     <string name="layer_satellite">قمر صناعي (Esri)</string>
     <string name="layer_dark">داكن بسيط (Carto)</string>
     <string name="layer_light">فاتح بسيط (Carto)</string>
-    <string name="btn_mode_free">تدوير حر</string>
-    <string name="btn_mode_compass_follow">تتبع البوصلة</string>
+    <string name="btn_sensor">المستشعر</string>
+    <string name="dialog_choose_sensor">وضع مستشعر البوصلة</string>
+    <string name="sensor_auto">تلقائي (موصى به)</string>
+    <string name="sensor_rotation">دمج / جيروسكوب</string>
+    <string name="sensor_accel_mag">كلاسيكي (تسارع + مغناطيسي)</string>
+    <string name="btn_mode_free">الخريطة: يدوي</string>
+    <string name="btn_mode_compass_follow">الخريطة: تلقائي</string>
     <string name="btn_dismiss">حسناً</string>
     <string name="btn_zoom_in">+</string>
     <string name="btn_zoom_out">−</string>

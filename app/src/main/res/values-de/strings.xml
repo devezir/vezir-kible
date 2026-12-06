@@ -4,6 +4,8 @@
     <string name="qibla_angle_label">Qibla: %1$d°</string>
     <string name="qibla_angle_unknown">Qibla: --°</string>
     <string name="heading_angle_label">Kompass: %1$d°</string>
+    <string name="heading_waiting">Kompass: Warten…</string>
+    <string name="heading_unavailable">Kompass: Fehlt</string>
     <string name="sun_angle_label">Sonne: %1$d°</string>
     <string name="distance_km">Entfernung: %1$.1f km</string>
     <string name="distance_m">Entfernung: %1$d m</string>
@@ -29,8 +31,13 @@
     <string name="layer_satellite">Satellit (Esri)</string>
     <string name="layer_dark">Dunkel (Carto)</string>
     <string name="layer_light">Hell (Carto)</string>
-    <string name="btn_mode_free">Frei drehen</string>
-    <string name="btn_mode_compass_follow">Kompass-Folgen</string>
+    <string name="btn_sensor">Sensor</string>
+    <string name="dialog_choose_sensor">Kompass-Sensormodus</string>
+    <string name="sensor_auto">Auto (Empfohlen)</string>
+    <string name="sensor_rotation">Fusion / Gyro</string>
+    <string name="sensor_accel_mag">Klassisch (Beschl. + Mag.)</string>
+    <string name="btn_mode_free">Karte: Manuell</string>
+    <string name="btn_mode_compass_follow">Karte: Auto</string>
     <string name="btn_dismiss">Verstanden</string>
     <string name="map_attribution">© OpenStreetMap</string>
 </resources>
