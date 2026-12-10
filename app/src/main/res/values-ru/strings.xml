@@ -28,9 +28,13 @@
     <string name="btn_layer">Слой</string>
     <string name="dialog_choose_layer">Выбор карты</string>
     <string name="layer_osm">Обычная (OSM)</string>
+    <string name="layer_osm_dark">Ночная карта (OSM)</string>
     <string name="layer_satellite">Спутник (Esri)</string>
-    <string name="layer_dark">Тёмная (Carto)</string>
-    <string name="layer_light">Светлая (Carto)</string>
+    <string name="layer_esri_street">Улицы (Esri)</string>
+    <string name="layer_esri_topo">Топография (Esri)</string>
+    <string name="layer_open_topo">Рельеф (OpenTopoMap)</string>
+    <string name="layer_esri_light">Светло-серая (Esri)</string>
+    <string name="layer_esri_dark">Тёмно-серая (Esri)</string>
     <string name="btn_sensor">Датчик</string>
     <string name="dialog_choose_sensor">Режим датчика компаса</string>
     <string name="sensor_auto">Авто (рекомендуется)</string>

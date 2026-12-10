@@ -28,9 +28,13 @@
     <string name="btn_layer">Ebene</string>
     <string name="dialog_choose_layer">Kartenebene wählen</string>
     <string name="layer_osm">Standardstraße (OSM)</string>
+    <string name="layer_osm_dark">Nachtmodus Straße (OSM)</string>
     <string name="layer_satellite">Satellit (Esri)</string>
-    <string name="layer_dark">Dunkel (Carto)</string>
-    <string name="layer_light">Hell (Carto)</string>
+    <string name="layer_esri_street">Esri Straßenkarte</string>
+    <string name="layer_esri_topo">Esri Topografisch</string>
+    <string name="layer_open_topo">Gelände (OpenTopoMap)</string>
+    <string name="layer_esri_light">Hellgrau Schlicht (Esri)</string>
+    <string name="layer_esri_dark">Dunkelgrau Schlicht (Esri)</string>
     <string name="btn_sensor">Sensor</string>
     <string name="dialog_choose_sensor">Kompass-Sensormodus</string>
     <string name="sensor_auto">Auto (Empfohlen)</string>

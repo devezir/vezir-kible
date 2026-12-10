@@ -28,9 +28,13 @@
     <string name="btn_layer">لایه</string>
     <string name="dialog_choose_layer">انتخاب لایه نقشه</string>
     <string name="layer_osm">خیابان استاندارد (OSM)</string>
+    <string name="layer_osm_dark">حالت شب خیابان (OSM)</string>
     <string name="layer_satellite">ماهواره‌ای (Esri)</string>
-    <string name="layer_dark">تیره ساده (Carto)</string>
-    <string name="layer_light">روشن ساده (Carto)</string>
+    <string name="layer_esri_street">خیابان‌نگار (Esri)</string>
+    <string name="layer_esri_topo">توپوگرافی (Esri)</string>
+    <string name="layer_open_topo">عوارض زمین (OpenTopoMap)</string>
+    <string name="layer_esri_light">خاکستری روشن ساده (Esri)</string>
+    <string name="layer_esri_dark">خاکستری تیره ساده (Esri)</string>
     <string name="btn_sensor">حسگر</string>
     <string name="dialog_choose_sensor">حالت حسگر قطب‌نما</string>
     <string name="sensor_auto">خودکار (پیشنهادی)</string>

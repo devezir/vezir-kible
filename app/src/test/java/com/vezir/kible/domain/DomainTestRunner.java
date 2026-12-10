@@ -95,7 +95,10 @@ public final class DomainTestRunner {
         assertTrue("OSM z/x/y order", osmUrl.endsWith("/15/100/200.png"));
         String esriUrl = MapLayer.ESRI_SATELLITE.formatUrl(15, 100, 200);
         assertTrue("Esri z/y/x order", esriUrl.endsWith("/15/200/100"));
-        assertTrue("Layer lookup", MapLayer.fromId("carto_dark") == MapLayer.CARTO_DARK);
+        assertTrue("Legacy carto_dark migration", MapLayer.fromId("carto_dark") == MapLayer.OSM_DARK);
+        assertTrue("Legacy carto_light migration", MapLayer.fromId("carto_light") == MapLayer.ESRI_LIGHT_GRAY);
+        assertTrue("Legacy esri migration", MapLayer.fromId("esri") == MapLayer.ESRI_SATELLITE);
+        assertTrue("Layer count == 8", MapLayer.ALL.length == 8);
     }
 
     private static void assertRange(String name, double actual, double min, double max) {

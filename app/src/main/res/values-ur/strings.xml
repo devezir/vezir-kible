@@ -28,9 +28,13 @@
     <string name="btn_layer">تہہ</string>
     <string name="dialog_choose_layer">نقشے کی تہہ منتخب کریں</string>
     <string name="layer_osm">معیاری سڑکیں (OSM)</string>
+    <string name="layer_osm_dark">ڈارک نائٹ سڑکیں (OSM)</string>
     <string name="layer_satellite">سیٹلائٹ (Esri)</string>
-    <string name="layer_dark">ڈارک سادہ (Carto)</string>
-    <string name="layer_light">لائٹ سادہ (Carto)</string>
+    <string name="layer_esri_street">سڑکوں کا نقشہ (Esri)</string>
+    <string name="layer_esri_topo">ٹوپوگرافک (Esri)</string>
+    <string name="layer_open_topo">زمین و بلندی (OpenTopoMap)</string>
+    <string name="layer_esri_light">ہلکا گرے سادہ (Esri)</string>
+    <string name="layer_esri_dark">گہرا گرے سادہ (Esri)</string>
     <string name="btn_sensor">سینسر</string>
     <string name="dialog_choose_sensor">قطب نما سینسر موڈ</string>
     <string name="sensor_auto">آٹو (تجویز کردہ)</string>

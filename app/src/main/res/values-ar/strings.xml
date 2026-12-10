@@ -28,9 +28,13 @@
     <string name="btn_layer">الطبقة</string>
     <string name="dialog_choose_layer">اختر خلفية الخريطة</string>
     <string name="layer_osm">شوارع قياسية (OSM)</string>
+    <string name="layer_osm_dark">شوارع ليلية داكنة (OSM)</string>
     <string name="layer_satellite">قمر صناعي (Esri)</string>
-    <string name="layer_dark">داكن بسيط (Carto)</string>
-    <string name="layer_light">فاتح بسيط (Carto)</string>
+    <string name="layer_esri_street">شوارع (Esri)</string>
+    <string name="layer_esri_topo">طبوغرافية (Esri)</string>
+    <string name="layer_open_topo">تضاريس (OpenTopoMap)</string>
+    <string name="layer_esri_light">رمادي فاتح بسيط (Esri)</string>
+    <string name="layer_esri_dark">رمادي داكن بسيط (Esri)</string>
     <string name="btn_sensor">المستشعر</string>
     <string name="dialog_choose_sensor">وضع مستشعر البوصلة</string>
     <string name="sensor_auto">تلقائي (موصى به)</string>

@@ -28,9 +28,13 @@
     <string name="btn_layer">Lapisan</string>
     <string name="dialog_choose_layer">Pilih Peta Dasar</string>
     <string name="layer_osm">Jalan Standar (OSM)</string>
+    <string name="layer_osm_dark">Jalan Mode Malam (OSM)</string>
     <string name="layer_satellite">Satelit (Esri)</string>
-    <string name="layer_dark">Gelap Minimal (Carto)</string>
-    <string name="layer_light">Terang Minimal (Carto)</string>
+    <string name="layer_esri_street">Peta Jalan (Esri)</string>
+    <string name="layer_esri_topo">Topografi (Esri)</string>
+    <string name="layer_open_topo">Medan (OpenTopoMap)</string>
+    <string name="layer_esri_light">Abu-abu Terang (Esri)</string>
+    <string name="layer_esri_dark">Abu-abu Gelap (Esri)</string>
     <string name="btn_sensor">Sensor</string>
     <string name="dialog_choose_sensor">Mode Sensor Kompas</string>
     <string name="sensor_auto">Otomatis (Disarankan)</string>

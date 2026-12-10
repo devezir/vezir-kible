@@ -33,9 +33,13 @@
     <string name="sensor_rotation">Fusion / Gyro</string>
     <string name="sensor_accel_mag">Classic (Accel + Mag)</string>
     <string name="layer_osm">Standard Street (OSM)</string>
+    <string name="layer_osm_dark">Dark Night Street (OSM)</string>
     <string name="layer_satellite">Satellite (Esri)</string>
-    <string name="layer_dark">Dark Minimal (Carto)</string>
-    <string name="layer_light">Light Minimal (Carto)</string>
+    <string name="layer_esri_street">Esri Street Map</string>
+    <string name="layer_esri_topo">Esri Topographic</string>
+    <string name="layer_open_topo">Terrain (OpenTopoMap)</string>
+    <string name="layer_esri_light">Light Gray Minimal (Esri)</string>
+    <string name="layer_esri_dark">Dark Gray Minimal (Esri)</string>
     <string name="btn_mode_free">Map: Manual</string>
     <string name="btn_mode_compass_follow">Map: Auto</string>
     <string name="btn_dismiss">Got it</string>

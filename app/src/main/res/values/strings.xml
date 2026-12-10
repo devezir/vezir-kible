@@ -33,9 +33,13 @@
     <string name="sensor_rotation">Füzyon / Jiroskop</string>
     <string name="sensor_accel_mag">Klasik (İvme + Manyetik)</string>
     <string name="layer_osm">Standart Sokak (OSM)</string>
+    <string name="layer_osm_dark">Koyu Gece Sokak (OSM)</string>
     <string name="layer_satellite">Uydu Görüntüsü (Esri)</string>
-    <string name="layer_dark">Koyu Sade (Carto)</string>
-    <string name="layer_light">Açık Sade (Carto)</string>
+    <string name="layer_esri_street">Esri Sokak Haritası</string>
+    <string name="layer_esri_topo">Esri Topoğrafik</string>
+    <string name="layer_open_topo">Arazi &amp; Yükselti (OpenTopoMap)</string>
+    <string name="layer_esri_light">Açık Gri Sade (Esri)</string>
+    <string name="layer_esri_dark">Koyu Gri Sade (Esri)</string>
     <string name="btn_mode_free">Harita: Manuel</string>
     <string name="btn_mode_compass_follow">Harita: Otomatik</string>
     <string name="btn_dismiss">Tamam</string>

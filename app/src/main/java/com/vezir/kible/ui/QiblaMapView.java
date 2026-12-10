@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.DashPathEffect;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -81,6 +82,12 @@ public final class QiblaMapView extends View implements
     private final Paint bgPaint = new Paint();
     private final Paint gridPaint = new Paint();
     private final Paint tilePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final ColorMatrixColorFilter darkTileFilter = new ColorMatrixColorFilter(new float[]{
+            -0.85f, 0f, 0f, 0f, 235f,
+            0f, -0.85f, 0f, 0f, 235f,
+            0f, 0f, -0.85f, 0f, 235f,
+            0f, 0f, 0f, 1f, 0f
+    });
     private final Paint qiblaGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint qiblaLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint headingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -175,6 +182,7 @@ public final class QiblaMapView extends View implements
     public void setMapLayer(MapLayer layer) {
         if (layer == null) return;
         this.currentLayer = layer;
+        this.tilePaint.setColorFilter(layer.darkFilter ? darkTileFilter : null);
         invalidate();
     }
 

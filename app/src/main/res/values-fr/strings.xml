@@ -28,9 +28,13 @@
     <string name="btn_layer">Calque</string>
     <string name="dialog_choose_layer">Choisir le fond de carte</string>
     <string name="layer_osm">Rues standard (OSM)</string>
+    <string name="layer_osm_dark">Rues nuit sombre (OSM)</string>
     <string name="layer_satellite">Satellite (Esri)</string>
-    <string name="layer_dark">Sombre (Carto)</string>
-    <string name="layer_light">Clair (Carto)</string>
+    <string name="layer_esri_street">Rues (Esri)</string>
+    <string name="layer_esri_topo">Topographique (Esri)</string>
+    <string name="layer_open_topo">Relief (OpenTopoMap)</string>
+    <string name="layer_esri_light">Gris clair simple (Esri)</string>
+    <string name="layer_esri_dark">Gris foncé simple (Esri)</string>
     <string name="btn_sensor">Capteur</string>
     <string name="dialog_choose_sensor">Mode capteur boussole</string>
     <string name="sensor_auto">Auto (Recommandé)</string>

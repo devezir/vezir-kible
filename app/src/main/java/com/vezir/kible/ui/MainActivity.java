@@ -324,9 +324,13 @@ public final class MainActivity extends Activity implements
         activeDialogType = DIALOG_LAYER;
         String[] items = new String[]{
                 getString(R.string.layer_osm),
+                getString(R.string.layer_osm_dark),
                 getString(R.string.layer_satellite),
-                getString(R.string.layer_dark),
-                getString(R.string.layer_light)
+                getString(R.string.layer_esri_street),
+                getString(R.string.layer_esri_topo),
+                getString(R.string.layer_open_topo),
+                getString(R.string.layer_esri_light),
+                getString(R.string.layer_esri_dark)
         };
         int checked = 0;
         for (int i = 0; i < MapLayer.ALL.length; i++) {
