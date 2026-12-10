@@ -24,22 +24,23 @@ import com.vezir.kible.domain.model.MapLayer;
 
 /**
  * Custom Canvas-based multi-layer slippy map view with:
+ * - Separate camera center and geographic pinPoint (supports Lock Pin to Location)
  * - Continuous fractional zoom & over-zoom up to zoom 22
  * - Always-active two-finger twist rotation + Compass Follow mode
  * - Fling inertia & double-tap zoom
- * - 2-level parent-zoom fallback (no grey flicker)
- * - Full-span Qibla arrow to viewport edge + Kaaba icon/pin
+ * - 2-level parent-zoom fallback & optional client-side dark filter
  */
 public final class QiblaMapView extends View implements
         TileRepository.TileCallback,
         ScaleGestureDetector.OnScaleGestureListener {
 
     public interface MapInteractionListener {
-        void onCenterChanged(GeoPoint newCenter, boolean fromUserDrag);
-        void onCenterDragFinished(GeoPoint finalCenter);
+        void onPinMoved(GeoPoint newPinPoint);
+        void onPinMoveFinished(GeoPoint finalPinPoint);
         void onZoomChanged(float newZoom);
         void onUserRotatedMap(float rotationDeg);
         void onTileError(boolean offlineOrTlsError);
+        void onMapSingleTapped();
     }
 
     private final TileRepository tileRepository;
@@ -52,10 +53,13 @@ public final class QiblaMapView extends View implements
 
     private MapLayer currentLayer = MapLayer.OSM_STANDARD;
     private GeoPoint center = new GeoPoint(28.0, 35.0);
+    private GeoPoint pinPoint = new GeoPoint(28.0, 35.0);
     private boolean hasPosition = false;
+    private boolean pinLocked = true;
     private float zoom = 4.0f;
     private double qiblaBearingDeg = 0.0;
     private float headingDeg = 0f;
+    private boolean compassEnabled = false;
     private boolean hasHeading = false;
     private boolean isAligned = false;
     private double sunAzimuthDeg = 0.0;
@@ -186,18 +190,40 @@ public final class QiblaMapView extends View implements
         invalidate();
     }
 
-    public void setCenter(GeoPoint point, boolean hasPosition) {
-        if (point == null) return;
-        this.center = new GeoPoint(
-                TileMath.clampLatitude(point.latitude),
-                TileMath.wrapLongitude(point.longitude)
-        );
+    public void setPinLocked(boolean locked) {
+        this.pinLocked = locked;
+        invalidate();
+    }
+
+    public void setCameraAndPin(GeoPoint cameraCenter, GeoPoint pin, boolean hasPosition) {
+        if (cameraCenter != null) {
+            this.center = new GeoPoint(
+                    TileMath.clampLatitude(cameraCenter.latitude),
+                    TileMath.wrapLongitude(cameraCenter.longitude));
+        }
+        if (pin != null) {
+            this.pinPoint = new GeoPoint(
+                    TileMath.clampLatitude(pin.latitude),
+                    TileMath.wrapLongitude(pin.longitude));
+        }
         this.hasPosition = hasPosition;
         invalidate();
     }
 
-    public GeoPoint getCenter() {
-        return center;
+    public void setPinPoint(GeoPoint pin, boolean hasPosition) {
+        if (pin == null) return;
+        this.pinPoint = new GeoPoint(
+                TileMath.clampLatitude(pin.latitude),
+                TileMath.wrapLongitude(pin.longitude));
+        this.hasPosition = hasPosition;
+        invalidate();
+    }
+
+    public void recenterCameraOnPin() {
+        if (pinPoint != null) {
+            this.center = pinPoint;
+            invalidate();
+        }
     }
 
     public void setZoom(float newZoom) {
@@ -219,10 +245,6 @@ public final class QiblaMapView extends View implements
         invalidate();
     }
 
-    public float getMapRotationDeg() {
-        return mapRotationDeg;
-    }
-
     public void setAccuracyMeters(float accuracyMeters) {
         this.accuracyMeters = accuracyMeters;
         invalidate();
@@ -231,17 +253,19 @@ public final class QiblaMapView extends View implements
     public void updateOverlays(
             boolean hasPosition,
             double qiblaBearingDeg,
+            boolean compassEnabled,
             float headingDeg,
             boolean hasHeading,
             double sunAzimuthDeg,
             boolean hasSun) {
         this.hasPosition = hasPosition;
         this.qiblaBearingDeg = qiblaBearingDeg;
+        this.compassEnabled = compassEnabled;
         this.headingDeg = headingDeg;
         this.hasHeading = hasHeading;
         this.sunAzimuthDeg = sunAzimuthDeg;
         this.hasSun = hasSun;
-        this.isAligned = hasPosition && hasHeading
+        this.isAligned = compassEnabled && hasPosition && hasHeading
                 && Math.abs(QiblaCalculator.shortestAngleDelta(headingDeg, qiblaBearingDeg)) <= 5.0;
         invalidate();
     }
@@ -291,11 +315,14 @@ public final class QiblaMapView extends View implements
             double worldX = currX / (double) tileDisplayScale;
             double worldY = currY / (double) tileDisplayScale;
             center = TileMath.worldToGeo(worldX, worldY, zoom);
-            hasPosition = true;
-            if (interactionListener != null) {
-                interactionListener.onCenterChanged(center, true);
-                if (scroller.isFinished()) {
-                    interactionListener.onCenterDragFinished(center);
+            if (!pinLocked) {
+                pinPoint = center;
+                hasPosition = true;
+                if (interactionListener != null) {
+                    interactionListener.onPinMoved(pinPoint);
+                    if (scroller.isFinished()) {
+                        interactionListener.onPinMoveFinished(pinPoint);
+                    }
                 }
             }
             invalidate();
@@ -377,9 +404,12 @@ public final class QiblaMapView extends View implements
                     double worldX = TileMath.lonToWorldX(center.longitude, zoom) - rotDx / tileDisplayScale;
                     double worldY = TileMath.latToWorldY(center.latitude, zoom) - rotDy / tileDisplayScale;
                     center = TileMath.worldToGeo(worldX, worldY, zoom);
-                    hasPosition = true;
-                    if (interactionListener != null) {
-                        interactionListener.onCenterChanged(center, true);
+                    if (!pinLocked) {
+                        pinPoint = center;
+                        hasPosition = true;
+                        if (interactionListener != null) {
+                            interactionListener.onPinMoved(pinPoint);
+                        }
                     }
                     invalidate();
                 }
@@ -414,6 +444,9 @@ public final class QiblaMapView extends View implements
                         lastTapTimeMs = now;
                         lastTapX = event.getX();
                         lastTapY = event.getY();
+                        if (interactionListener != null) {
+                            interactionListener.onMapSingleTapped();
+                        }
                     }
                 } else if (dragging && !scaling) {
                     velocityTracker.computeCurrentVelocity(1000, maxFlingVelocity);
@@ -429,8 +462,8 @@ public final class QiblaMapView extends View implements
                         scroller.fling(startX, startY, Math.round(-rotVx), Math.round(-rotVy),
                                 0, maxSpan, 0, maxSpan);
                         invalidate();
-                    } else if (interactionListener != null) {
-                        interactionListener.onCenterDragFinished(center);
+                    } else if (!pinLocked && interactionListener != null) {
+                        interactionListener.onPinMoveFinished(pinPoint);
                     }
                 }
                 dragging = false;
@@ -521,29 +554,39 @@ public final class QiblaMapView extends View implements
             }
         }
 
-        float edgeSpan = (float) Math.hypot(width, height) * 0.52f;
-
         if (mapRotationDeg != 0f) {
             float nx = cx;
             float ny = cy - Math.min(width, height) * 0.38f;
             canvas.drawText("N", nx, ny, northTextPaint);
         }
 
-        // Sun direction indicator
+        float pinX = (float) (TileMath.lonToWorldX(pinPoint.longitude, zoom) * tileDisplayScale + offsetX);
+        float pinY = (float) (TileMath.latToWorldY(pinPoint.latitude, zoom) * tileDisplayScale + offsetY);
+        float edgeSpan = (float) Math.hypot(width, height) * 0.65f;
+
+        if (hasPosition && accuracyMeters > 0f) {
+            double metersPerPixel = (156543.03392 * Math.cos(Math.toRadians(pinPoint.latitude)))
+                    / (Math.pow(2.0, zoom) * tileDisplayScale);
+            float radiusPx = (float) (accuracyMeters / Math.max(0.01, metersPerPixel));
+            if (radiusPx > dp(12f) && radiusPx < Math.max(width, height) * 0.45f) {
+                canvas.drawCircle(pinX, pinY, radiusPx, accuracyFillPaint);
+                canvas.drawCircle(pinX, pinY, radiusPx, accuracyStrokePaint);
+            }
+        }
+
         if (hasPosition && hasSun) {
             double sRad = Math.toRadians(sunAzimuthDeg);
             float sunDist = Math.min(width, height) * 0.34f;
-            float sx = cx + (float) (Math.sin(sRad) * sunDist);
-            float sy = cy - (float) (Math.cos(sRad) * sunDist);
-            canvas.drawLine(cx, cy, sx, sy, sunLinePaint);
+            float sx = pinX + (float) (Math.sin(sRad) * sunDist);
+            float sy = pinY - (float) (Math.cos(sRad) * sunDist);
+            canvas.drawLine(pinX, pinY, sx, sy, sunLinePaint);
             canvas.drawCircle(sx, sy, dp(7f), sunDiscPaint);
         }
 
-        // Qibla arrow to viewport edge OR directly to Kaaba pin if visible
         if (hasPosition) {
             float kaabaX = (float) (TileMath.lonToWorldX(QiblaCalculator.KAABA.longitude, zoom) * tileDisplayScale + offsetX);
             float kaabaY = (float) (TileMath.latToWorldY(QiblaCalculator.KAABA.latitude, zoom) * tileDisplayScale + offsetY);
-            double distToKaabaPx = Math.hypot(kaabaX - cx, kaabaY - cy);
+            double distToKaabaPx = Math.hypot(kaabaX - pinX, kaabaY - pinY);
 
             double qRad = Math.toRadians(qiblaBearingDeg);
             float endX;
@@ -557,49 +600,45 @@ public final class QiblaMapView extends View implements
                 iconX = kaabaX;
                 iconY = kaabaY;
             } else {
-                endX = cx + (float) (Math.sin(qRad) * edgeSpan);
-                endY = cy - (float) (Math.cos(qRad) * edgeSpan);
+                endX = pinX + (float) (Math.sin(qRad) * edgeSpan);
+                endY = pinY - (float) (Math.cos(qRad) * edgeSpan);
                 float iconDist = Math.min(width, height) * 0.36f;
-                iconX = cx + (float) (Math.sin(qRad) * iconDist);
-                iconY = cy - (float) (Math.cos(qRad) * iconDist);
+                iconX = pinX + (float) (Math.sin(qRad) * iconDist);
+                iconY = pinY - (float) (Math.cos(qRad) * iconDist);
             }
 
             int rayColor = isAligned ? Color.rgb(46, 204, 113) : Color.rgb(212, 175, 55);
             qiblaGlowPaint.setColor(isAligned ? Color.argb(115, 46, 204, 113) : Color.argb(95, 212, 175, 55));
             qiblaLinePaint.setColor(rayColor);
 
-            canvas.drawLine(cx, cy, endX, endY, qiblaGlowPaint);
-            canvas.drawLine(cx, cy, endX, endY, qiblaLinePaint);
+            canvas.drawLine(pinX, pinY, endX, endY, qiblaGlowPaint);
+            canvas.drawLine(pinX, pinY, endX, endY, qiblaLinePaint);
             drawArrowHead(canvas, iconX, iconY, qiblaBearingDeg, rayColor);
             drawKaabaIcon(canvas, iconX, iconY);
         }
 
+        if (hasPosition) {
+            canvas.drawCircle(pinX, pinY, dp(10f), pinFillPaint);
+            canvas.drawCircle(pinX, pinY, dp(10f), pinStrokePaint);
+        }
+
         canvas.restore();
 
-        // Phone heading ray in screen space when not in Compass Follow mode
-        if (hasPosition && hasHeading && !compassFollowMode) {
+        // Phone heading ray in screen space (only when compass is enabled and not in Compass Follow)
+        if (compassEnabled && hasPosition && hasHeading && !compassFollowMode) {
+            double rotRad = Math.toRadians(mapRotationDeg);
+            float dx = pinX - cx;
+            float dy = pinY - cy;
+            float screenPinX = cx + (float) (dx * Math.cos(rotRad) - dy * Math.sin(rotRad));
+            float screenPinY = cy + (float) (dx * Math.sin(rotRad) + dy * Math.cos(rotRad));
+
             double hRad = Math.toRadians(headingDeg);
             float hLen = Math.min(width, height) * 0.32f;
-            float hx = cx + (float) (Math.sin(hRad) * hLen);
-            float hy = cy - (float) (Math.cos(hRad) * hLen);
+            float hx = screenPinX + (float) (Math.sin(hRad) * hLen);
+            float hy = screenPinY - (float) (Math.cos(hRad) * hLen);
             headingPaint.setColor(isAligned ? Color.argb(230, 46, 204, 113) : Color.argb(180, 120, 200, 255));
-            canvas.drawLine(cx, cy, hx, hy, headingPaint);
+            canvas.drawLine(screenPinX, screenPinY, hx, hy, headingPaint);
         }
-
-        // Accuracy circle around center pin when live GPS/Network fix is active
-        if (hasPosition && accuracyMeters > 0f) {
-            double metersPerPixel = (156543.03392 * Math.cos(Math.toRadians(center.latitude)))
-                    / (Math.pow(2.0, zoom) * tileDisplayScale);
-            float radiusPx = (float) (accuracyMeters / Math.max(0.01, metersPerPixel));
-            if (radiusPx > dp(12f) && radiusPx < Math.max(width, height) * 0.45f) {
-                canvas.drawCircle(cx, cy, radiusPx, accuracyFillPaint);
-                canvas.drawCircle(cx, cy, radiusPx, accuracyStrokePaint);
-            }
-        }
-
-        // Center pin representing current/manual position
-        canvas.drawCircle(cx, cy, dp(10f), pinFillPaint);
-        canvas.drawCircle(cx, cy, dp(10f), pinStrokePaint);
     }
 
     private boolean drawParentFallback(Canvas canvas, MapLayer layer, int z, int wrappedX, int ty, Rect target, int levelsUp) {

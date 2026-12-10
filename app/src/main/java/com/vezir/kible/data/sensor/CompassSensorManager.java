@@ -24,13 +24,18 @@ import com.vezir.kible.domain.model.GeoPoint;
  */
 public final class CompassSensorManager implements SensorEventListener {
 
+    public static final int MODE_OFF = -1;
     public static final int MODE_AUTO = 0;
     public static final int MODE_ROTATION_VECTOR = 1;
     public static final int MODE_ACCEL_MAG = 2;
 
+    public static final int HEALTH_GOOD = 0;
+    public static final int HEALTH_UNSTABLE = 1;
+    public static final int HEALTH_INTERFERENCE = 2;
+
     public interface Listener {
         void onHeadingChanged(float trueNorthHeadingDeg);
-        void onCalibrationWarning(boolean needsCalibration);
+        void onHealthChanged(int healthState);
     }
 
     private static final float MIN_NORMAL_FIELD_UT = 20f;
@@ -55,7 +60,7 @@ public final class CompassSensorManager implements SensorEventListener {
     private final float[] gravity = new float[3];
     private final float[] geomagnetic = new float[3];
 
-    private int requestedMode = MODE_AUTO;
+    private int requestedMode = MODE_OFF;
     private boolean usingRotationVector;
     private boolean receivedRotationEvent;
     private boolean uprightState;
@@ -66,7 +71,7 @@ public final class CompassSensorManager implements SensorEventListener {
     private GeoPoint lastDeclinationPoint;
     private boolean lowAccuracyFlag;
     private boolean fieldAnomalyFlag;
-    private boolean lastWarningState;
+    private int lastHealthState = -1;
     private Listener listener;
 
     public CompassSensorManager(Context context) {
@@ -125,7 +130,8 @@ public final class CompassSensorManager implements SensorEventListener {
     public void start(Listener listener) {
         this.listener = listener;
         mainHandler.removeCallbacks(watchdogRunnable);
-        if (sensorManager == null || !isCompassAvailable()) {
+        if (requestedMode == MODE_OFF || sensorManager == null || !isCompassAvailable()) {
+            stop();
             return;
         }
         sensorManager.unregisterListener(this);
@@ -134,7 +140,7 @@ public final class CompassSensorManager implements SensorEventListener {
         hasGeomagnetic = false;
         lowAccuracyFlag = false;
         fieldAnomalyFlag = false;
-        lastWarningState = false;
+        lastHealthState = -1;
         receivedRotationEvent = false;
         uprightState = false;
 
@@ -246,10 +252,15 @@ public final class CompassSensorManager implements SensorEventListener {
     }
 
     private void notifyCalibrationIfChanged() {
-        boolean warning = lowAccuracyFlag || fieldAnomalyFlag;
-        if (warning != lastWarningState && listener != null) {
-            lastWarningState = warning;
-            listener.onCalibrationWarning(warning);
+        int health = HEALTH_GOOD;
+        if (fieldAnomalyFlag) {
+            health = HEALTH_INTERFERENCE;
+        } else if (lowAccuracyFlag) {
+            health = HEALTH_UNSTABLE;
+        }
+        if (health != lastHealthState && listener != null) {
+            lastHealthState = health;
+            listener.onHealthChanged(health);
         }
     }
 

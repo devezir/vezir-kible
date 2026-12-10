@@ -25,6 +25,8 @@ public final class AppPreferences {
     private static final String KEY_MAP_LAYER = "map_layer";
     private static final String KEY_COMPASS_FOLLOW = "compass_follow";
     private static final String KEY_SENSOR_MODE = "sensor_mode";
+    private static final String KEY_PIN_LOCKED = "pin_locked";
+    private static final String KEY_BUTTON_STYLE = "button_style";
 
     public static final GeoPoint NEUTRAL_MAP_CENTER = new GeoPoint(28.0, 35.0);
     public static final float DEFAULT_ZOOM_WITH_POS = 17.0f;
@@ -95,11 +97,27 @@ public final class AppPreferences {
     }
 
     public int getSensorMode() {
-        return prefs.getInt(KEY_SENSOR_MODE, 0);
+        return prefs.getInt(KEY_SENSOR_MODE, -1); // Default: MODE_OFF (Map Only)
     }
 
     public void saveSensorMode(int mode) {
         saveEditor(prefs.edit().putInt(KEY_SENSOR_MODE, mode));
+    }
+
+    public boolean isPinLocked() {
+        return prefs.getBoolean(KEY_PIN_LOCKED, true);
+    }
+
+    public void savePinLocked(boolean locked) {
+        saveEditor(prefs.edit().putBoolean(KEY_PIN_LOCKED, locked));
+    }
+
+    public int getButtonStyle() {
+        return prefs.getInt(KEY_BUTTON_STYLE, 0); // 0=BOTH, 1=ICON, 2=TEXT
+    }
+
+    public void saveButtonStyle(int style) {
+        saveEditor(prefs.edit().putInt(KEY_BUTTON_STYLE, style));
     }
 
     public boolean isOnboardingDismissed() {

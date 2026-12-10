@@ -1,5 +1,6 @@
 package com.vezir.kible.ui;
 
+import com.vezir.kible.data.sensor.CompassSensorManager;
 import com.vezir.kible.domain.QiblaCalculator;
 import com.vezir.kible.domain.SolarCalculator;
 import com.vezir.kible.domain.model.GeoPoint;
@@ -15,32 +16,34 @@ public final class QiblaStateController {
     private static final double LOCATION_MOVED_THRESHOLD_METERS = 20000.0;
 
     public GeoPoint activePoint;
-    public GeoPoint lastCoarsePoint;
+    public GeoPoint lastLivePoint;
     public float accuracyMeters = -1f;
-    public boolean manualPinActive;
+    public boolean pinLocked = true;
     public boolean locationMovedFar;
 
+    public boolean compassEnabled;
     public boolean hasHeading;
     public float headingDeg;
-    public boolean calibrationWarning;
+    public int compassHealth = CompassSensorManager.HEALTH_GOOD;
     public boolean offlineMapWarning;
 
     public MapLayer currentLayer = MapLayer.OSM_STANDARD;
     public boolean compassFollowMode;
     public float mapRotationDeg;
+    public int buttonStyle; // 0=BOTH, 1=ICON, 2=TEXT
 
     public QiblaResult qiblaResult;
     public SolarPosition solarPosition;
 
-    public void setInitialSavedPoint(GeoPoint savedPoint, boolean manual) {
+    public void setInitialSavedPoint(GeoPoint savedPoint, boolean pinLocked) {
         this.activePoint = savedPoint;
-        this.manualPinActive = manual && savedPoint != null;
+        this.pinLocked = pinLocked;
         recalculate();
     }
 
     public void onLocationFix(GeoPoint point, float accuracy) {
-        this.lastCoarsePoint = point;
-        if (manualPinActive && activePoint != null) {
+        this.lastLivePoint = point;
+        if (!pinLocked && activePoint != null) {
             double moved = QiblaCalculator.haversineMeters(activePoint, point);
             locationMovedFar = moved > LOCATION_MOVED_THRESHOLD_METERS;
             return;
@@ -54,15 +57,13 @@ public final class QiblaStateController {
     public void onManualPinMoved(GeoPoint newPoint) {
         this.activePoint = newPoint;
         this.accuracyMeters = -1f;
-        this.manualPinActive = true;
         this.locationMovedFar = false;
         recalculate();
     }
 
-    public boolean recenterToCoarse(GeoPoint fallbackPoint, float fallbackAccuracy) {
-        GeoPoint target = lastCoarsePoint != null ? lastCoarsePoint : fallbackPoint;
+    public boolean recenterToLive(GeoPoint fallbackPoint, float fallbackAccuracy) {
+        GeoPoint target = lastLivePoint != null ? lastLivePoint : fallbackPoint;
         if (target == null) return false;
-        this.manualPinActive = false;
         this.locationMovedFar = false;
         this.activePoint = target;
         if (fallbackAccuracy > 0f) {
@@ -83,7 +84,7 @@ public final class QiblaStateController {
     }
 
     public boolean isAligned() {
-        if (qiblaResult == null || !hasHeading) return false;
+        if (!compassEnabled || qiblaResult == null || !hasHeading) return false;
         return Math.abs(QiblaCalculator.shortestAngleDelta(headingDeg, qiblaResult.bearingDegrees)) <= 5.0;
     }
 }
