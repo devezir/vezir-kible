@@ -1,5 +1,7 @@
 package com.vezir.kible.domain;
 
+import com.vezir.kible.domain.compass.CompassDiagnostics;
+import com.vezir.kible.domain.compass.CompassHealth;
 import com.vezir.kible.domain.model.GeoPoint;
 import com.vezir.kible.domain.model.MapLayer;
 import com.vezir.kible.domain.model.QiblaResult;
@@ -22,6 +24,7 @@ public final class DomainTestRunner {
         testLowPassFilterWrapAround();
         testSolarAzimuthNoonAndNight();
         testMapLayerUrls();
+        testCompassDiagnosticsAndSensitivity();
         System.out.println("ALL DOMAIN TESTS PASSED (" + passed + " assertions)");
     }
 
@@ -99,6 +102,27 @@ public final class DomainTestRunner {
         assertTrue("Legacy carto_light migration", MapLayer.fromId("carto_light") == MapLayer.ESRI_LIGHT_GRAY);
         assertTrue("Legacy esri migration", MapLayer.fromId("esri") == MapLayer.ESRI_SATELLITE);
         assertTrue("Layer count == 8", MapLayer.ALL.length == 8);
+    }
+
+    private static void testCompassDiagnosticsAndSensitivity() {
+        assertTrue("Unavailable when no sensor",
+                CompassDiagnostics.evaluateHealth(false, false, 0, 0, 5000, 45f, true, 3, true)
+                        == CompassHealth.UNAVAILABLE);
+        assertTrue("Unresponsive after 2s no data",
+                CompassDiagnostics.evaluateHealth(true, true, 1000, 0, 3500, 45f, false, 3, false)
+                        == CompassHealth.UNRESPONSIVE);
+        assertTrue("Interference when field > 70uT",
+                CompassDiagnostics.evaluateHealth(true, true, 1000, 3400, 3500, 95f, true, 3, true)
+                        == CompassHealth.INTERFERENCE);
+        assertTrue("Doubt when accuracy low",
+                CompassDiagnostics.evaluateHealth(true, true, 1000, 3400, 3500, 45f, true, 1, true)
+                        == CompassHealth.DOUBT);
+        assertTrue("Good when normal",
+                CompassDiagnostics.evaluateHealth(true, true, 1000, 3400, 3500, 45f, true, 2, true)
+                        == CompassHealth.GOOD);
+        assertRange("Yaw delta 350 vs 10", CompassDiagnostics.yawDeltaAbs(350.0, 10.0), 19.99, 20.01);
+        assertRange("Fast alpha", LowPassFilter.alphaForSensitivity(LowPassFilter.SENSITIVITY_FAST), 0.34, 0.36);
+        assertRange("Smooth alpha", LowPassFilter.alphaForSensitivity(LowPassFilter.SENSITIVITY_SMOOTH), 0.07, 0.09);
     }
 
     private static void assertRange(String name, double actual, double min, double max) {

@@ -41,6 +41,7 @@ public final class QiblaMapView extends View implements
         void onUserRotatedMap(float rotationDeg);
         void onTileError(boolean offlineOrTlsError);
         void onMapSingleTapped();
+        void onOffscreenPinTapped();
     }
 
     private final TileRepository tileRepository;
@@ -105,9 +106,14 @@ public final class QiblaMapView extends View implements
     private final Paint kaabaBoxPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint kaabaGoldPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint offscreenBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint offscreenTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect srcRect = new Rect();
     private final Rect dstRect = new Rect();
     private final Path arrowPath = new Path();
+    private boolean offscreenBadgeVisible;
+    private float offscreenBadgeX;
+    private float offscreenBadgeY;
 
     public QiblaMapView(Context context, TileRepository tileRepository) {
         super(context);
@@ -175,6 +181,14 @@ public final class QiblaMapView extends View implements
         kaabaGoldPaint.setColor(Color.rgb(212, 175, 55));
         kaabaGoldPaint.setStyle(Paint.Style.STROKE);
         kaabaGoldPaint.setStrokeWidth(dp(2f));
+
+        offscreenBgPaint.setColor(Color.argb(230, 15, 81, 50));
+        offscreenBgPaint.setStyle(Paint.Style.FILL);
+
+        offscreenTextPaint.setColor(Color.WHITE);
+        offscreenTextPaint.setTextSize(dp(11f));
+        offscreenTextPaint.setFakeBoldText(true);
+        offscreenTextPaint.setTextAlign(Paint.Align.CENTER);
 
         arrowPaint.setStyle(Paint.Style.FILL);
     }
@@ -444,7 +458,12 @@ public final class QiblaMapView extends View implements
                         lastTapTimeMs = now;
                         lastTapX = event.getX();
                         lastTapY = event.getY();
-                        if (interactionListener != null) {
+                        if (offscreenBadgeVisible
+                                && Math.hypot(lastTapX - offscreenBadgeX, lastTapY - offscreenBadgeY) <= dp(34f)) {
+                            if (interactionListener != null) {
+                                interactionListener.onOffscreenPinTapped();
+                            }
+                        } else if (interactionListener != null) {
                             interactionListener.onMapSingleTapped();
                         }
                     }
@@ -625,19 +644,47 @@ public final class QiblaMapView extends View implements
         canvas.restore();
 
         // Phone heading ray in screen space (only when compass is enabled and not in Compass Follow)
-        if (compassEnabled && hasPosition && hasHeading && !compassFollowMode) {
-            double rotRad = Math.toRadians(mapRotationDeg);
-            float dx = pinX - cx;
-            float dy = pinY - cy;
-            float screenPinX = cx + (float) (dx * Math.cos(rotRad) - dy * Math.sin(rotRad));
-            float screenPinY = cy + (float) (dx * Math.sin(rotRad) + dy * Math.cos(rotRad));
+        double rotRad = Math.toRadians(mapRotationDeg);
+        float dxPin = pinX - cx;
+        float dyPin = pinY - cy;
+        float screenPinX = cx + (float) (dxPin * Math.cos(rotRad) - dyPin * Math.sin(rotRad));
+        float screenPinY = cy + (float) (dxPin * Math.sin(rotRad) + dyPin * Math.cos(rotRad));
 
+        if (compassEnabled && hasPosition && hasHeading && !compassFollowMode) {
             double hRad = Math.toRadians(headingDeg);
             float hLen = Math.min(width, height) * 0.32f;
             float hx = screenPinX + (float) (Math.sin(hRad) * hLen);
             float hy = screenPinY - (float) (Math.cos(hRad) * hLen);
             headingPaint.setColor(isAligned ? Color.argb(230, 46, 204, 113) : Color.argb(180, 120, 200, 255));
             canvas.drawLine(screenPinX, screenPinY, hx, hy, headingPaint);
+        }
+
+        // Off-screen pin edge arrow + distance badge
+        float margin = dp(24f);
+        if (hasPosition && (screenPinX < margin || screenPinX > width - margin
+                || screenPinY < margin || screenPinY > height - margin)) {
+            offscreenBadgeVisible = true;
+            double angleToPin = Math.atan2(screenPinX - cx, -(screenPinY - cy));
+            float badgeDist = Math.min(width, height) * 0.36f;
+            offscreenBadgeX = Math.max(dp(40f), Math.min(width - dp(40f),
+                    cx + (float) (Math.sin(angleToPin) * badgeDist)));
+            offscreenBadgeY = Math.max(dp(110f), Math.min(height - dp(110f),
+                    cy - (float) (Math.cos(angleToPin) * badgeDist)));
+
+            canvas.drawCircle(offscreenBadgeX, offscreenBadgeY, dp(22f), offscreenBgPaint);
+            canvas.drawCircle(offscreenBadgeX, offscreenBadgeY, dp(22f), kaabaGoldPaint);
+            drawArrowHead(canvas,
+                    offscreenBadgeX + (float) (Math.sin(angleToPin) * dp(12f)),
+                    offscreenBadgeY - (float) (Math.cos(angleToPin) * dp(12f)),
+                    Math.toDegrees(angleToPin),
+                    Color.rgb(212, 175, 55));
+            double distM = QiblaCalculator.haversineMeters(center, pinPoint);
+            String distStr = distM < 1000.0
+                    ? Math.round(distM) + " m"
+                    : String.format(java.util.Locale.US, "%.1f km", distM / 1000.0);
+            canvas.drawText(distStr, offscreenBadgeX, offscreenBadgeY + dp(4f), offscreenTextPaint);
+        } else {
+            offscreenBadgeVisible = false;
         }
     }
 

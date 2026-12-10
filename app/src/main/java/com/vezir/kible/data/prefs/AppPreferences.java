@@ -4,13 +4,13 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
 
+import com.vezir.kible.domain.LowPassFilter;
 import com.vezir.kible.domain.TileMath;
 import com.vezir.kible.domain.model.GeoPoint;
 import com.vezir.kible.domain.model.MapLayer;
 
 /**
- * Lightweight SharedPreferences wrapper using async apply() on API 9+,
- * continuous float zoom, selected map layer, and rotation mode.
+ * SharedPreferences wrapper aligned with PLAN.md (with migration from older keys).
  */
 public final class AppPreferences {
 
@@ -21,12 +21,26 @@ public final class AppPreferences {
     private static final String KEY_ZOOM_FLOAT = "zoom_f";
     private static final String KEY_MANUAL = "manual_pin";
     private static final String KEY_HAS_POS = "has_pos";
-    private static final String KEY_ONBOARDING_DONE = "onboarding_done";
     private static final String KEY_MAP_LAYER = "map_layer";
-    private static final String KEY_COMPASS_FOLLOW = "compass_follow";
-    private static final String KEY_SENSOR_MODE = "sensor_mode";
+
+    // PLAN.md keys
+    private static final String KEY_COMPASS_TRUSTED = "compass_trusted";
     private static final String KEY_PIN_LOCKED = "pin_locked";
+    private static final String KEY_MAP_FOLLOW = "map_follow";
+    private static final String KEY_COMPASS_SENSITIVITY = "compass_sensitivity";
+    private static final String KEY_COMPASS_MODE = "compass_mode";
     private static final String KEY_BUTTON_STYLE = "button_style";
+    private static final String KEY_BUTTON_SIZE = "button_size";
+    private static final String KEY_COMPACT_HUD = "compact_hud";
+    private static final String KEY_TRUST_ONBOARDING_DONE = "trust_onboarding_done";
+    private static final String KEY_HEALTH_WARNINGS_ENABLED = "health_warnings_enabled";
+    private static final String KEY_VIBRATION_ENABLED = "vibration_enabled";
+    private static final String KEY_LAST_TEST_DELTA = "last_test_delta";
+
+    // Legacy keys for migration
+    private static final String LEGACY_SENSOR_MODE = "sensor_mode";
+    private static final String LEGACY_COMPASS_FOLLOW = "compass_follow";
+    private static final String LEGACY_ONBOARDING = "onboarding_done";
 
     public static final GeoPoint NEUTRAL_MAP_CENTER = new GeoPoint(28.0, 35.0);
     public static final float DEFAULT_ZOOM_WITH_POS = 17.0f;
@@ -40,10 +54,6 @@ public final class AppPreferences {
 
     public boolean hasSavedPosition() {
         return prefs.getBoolean(KEY_HAS_POS, false);
-    }
-
-    public boolean isManualPin() {
-        return prefs.getBoolean(KEY_MANUAL, false);
     }
 
     public GeoPoint getSavedPositionOrNull() {
@@ -88,20 +98,52 @@ public final class AppPreferences {
         saveEditor(prefs.edit().putString(KEY_MAP_LAYER, layer.id));
     }
 
-    public boolean isCompassFollowMode() {
-        return prefs.getBoolean(KEY_COMPASS_FOLLOW, true);
+    public boolean isCompassTrusted() {
+        if (prefs.contains(KEY_COMPASS_TRUSTED)) {
+            return prefs.getBoolean(KEY_COMPASS_TRUSTED, false);
+        }
+        if (prefs.contains(LEGACY_SENSOR_MODE)) {
+            return prefs.getInt(LEGACY_SENSOR_MODE, -1) >= 0;
+        }
+        return false;
     }
 
-    public void saveCompassFollowMode(boolean enabled) {
-        saveEditor(prefs.edit().putBoolean(KEY_COMPASS_FOLLOW, enabled));
+    public void saveCompassTrusted(boolean trusted) {
+        saveEditor(prefs.edit().putBoolean(KEY_COMPASS_TRUSTED, trusted));
     }
 
-    public int getSensorMode() {
-        return prefs.getInt(KEY_SENSOR_MODE, -1); // Default: MODE_OFF (Map Only)
+    public int getCompassMode() {
+        if (prefs.contains(KEY_COMPASS_MODE)) {
+            return prefs.getInt(KEY_COMPASS_MODE, 0);
+        }
+        if (prefs.contains(LEGACY_SENSOR_MODE)) {
+            int legacy = prefs.getInt(LEGACY_SENSOR_MODE, 0);
+            return legacy < 0 ? 0 : legacy;
+        }
+        return 0;
     }
 
-    public void saveSensorMode(int mode) {
-        saveEditor(prefs.edit().putInt(KEY_SENSOR_MODE, mode));
+    public void saveCompassMode(int mode) {
+        saveEditor(prefs.edit().putInt(KEY_COMPASS_MODE, mode));
+    }
+
+    public int getCompassSensitivity() {
+        return prefs.getInt(KEY_COMPASS_SENSITIVITY, LowPassFilter.SENSITIVITY_BALANCED);
+    }
+
+    public void saveCompassSensitivity(int level) {
+        saveEditor(prefs.edit().putInt(KEY_COMPASS_SENSITIVITY, level));
+    }
+
+    public boolean isMapFollow() {
+        if (prefs.contains(KEY_MAP_FOLLOW)) {
+            return prefs.getBoolean(KEY_MAP_FOLLOW, true);
+        }
+        return prefs.getBoolean(LEGACY_COMPASS_FOLLOW, true);
+    }
+
+    public void saveMapFollow(boolean follow) {
+        saveEditor(prefs.edit().putBoolean(KEY_MAP_FOLLOW, follow));
     }
 
     public boolean isPinLocked() {
@@ -113,19 +155,62 @@ public final class AppPreferences {
     }
 
     public int getButtonStyle() {
-        return prefs.getInt(KEY_BUTTON_STYLE, 0); // 0=BOTH, 1=ICON, 2=TEXT
+        return prefs.getInt(KEY_BUTTON_STYLE, 0);
     }
 
     public void saveButtonStyle(int style) {
         saveEditor(prefs.edit().putInt(KEY_BUTTON_STYLE, style));
     }
 
-    public boolean isOnboardingDismissed() {
-        return prefs.getBoolean(KEY_ONBOARDING_DONE, false);
+    public int getButtonSize() {
+        return prefs.getInt(KEY_BUTTON_SIZE, 1); // 0=Small, 1=Normal, 2=Large
     }
 
-    public void setOnboardingDismissed() {
-        saveEditor(prefs.edit().putBoolean(KEY_ONBOARDING_DONE, true));
+    public void saveButtonSize(int size) {
+        saveEditor(prefs.edit().putInt(KEY_BUTTON_SIZE, size));
+    }
+
+    public boolean isCompactHud() {
+        return prefs.getBoolean(KEY_COMPACT_HUD, false);
+    }
+
+    public void saveCompactHud(boolean compact) {
+        saveEditor(prefs.edit().putBoolean(KEY_COMPACT_HUD, compact));
+    }
+
+    public boolean isTrustOnboardingDone() {
+        if (prefs.contains(KEY_TRUST_ONBOARDING_DONE)) {
+            return prefs.getBoolean(KEY_TRUST_ONBOARDING_DONE, false);
+        }
+        return prefs.getBoolean(LEGACY_ONBOARDING, false);
+    }
+
+    public void setTrustOnboardingDone() {
+        saveEditor(prefs.edit().putBoolean(KEY_TRUST_ONBOARDING_DONE, true));
+    }
+
+    public boolean areHealthWarningsEnabled() {
+        return prefs.getBoolean(KEY_HEALTH_WARNINGS_ENABLED, true);
+    }
+
+    public void saveHealthWarningsEnabled(boolean enabled) {
+        saveEditor(prefs.edit().putBoolean(KEY_HEALTH_WARNINGS_ENABLED, enabled));
+    }
+
+    public boolean isVibrationEnabled() {
+        return prefs.getBoolean(KEY_VIBRATION_ENABLED, true);
+    }
+
+    public void saveVibrationEnabled(boolean enabled) {
+        saveEditor(prefs.edit().putBoolean(KEY_VIBRATION_ENABLED, enabled));
+    }
+
+    public float getLastTestDelta() {
+        return prefs.getFloat(KEY_LAST_TEST_DELTA, -1f);
+    }
+
+    public void saveLastTestDelta(float deltaDeg) {
+        saveEditor(prefs.edit().putFloat(KEY_LAST_TEST_DELTA, deltaDeg));
     }
 
     private static void saveEditor(SharedPreferences.Editor editor) {

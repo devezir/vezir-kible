@@ -19,7 +19,7 @@ $classes = "$out\classes"
 $dexOut = "$out\dex"
 $unsignedApk = "$out\vezir-kible-unsigned.apk"
 $alignedApk = "$out\vezir-kible-aligned.apk"
-$signedApk = "$out\vezir-kible-v1.4.0.apk"
+$signedApk = "$out\vezir-kible-v1.5.0.apk"
 
 $keystoreDir = "$env:USERPROFILE\.vezir-kible"
 $keystore = if ($env:VEZIR_KEYSTORE) { $env:VEZIR_KEYSTORE } else { "$keystoreDir\vezir-kible.keystore" }

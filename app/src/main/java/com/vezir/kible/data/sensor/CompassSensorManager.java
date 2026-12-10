@@ -13,33 +13,26 @@ import android.view.Surface;
 import android.view.WindowManager;
 
 import com.vezir.kible.domain.LowPassFilter;
+import com.vezir.kible.domain.compass.CompassDiagnostics;
+import com.vezir.kible.domain.compass.CompassHealth;
 import com.vezir.kible.domain.model.GeoPoint;
 
 /**
- * Manages compass heading with selectable sensor modes:
- * - MODE_AUTO: Rotation Vector (API 9+) with 2-second watchdog fallback to Accel+Mag
- * - MODE_ROTATION_VECTOR: Force Rotation Vector
- * - MODE_ACCEL_MAG: Force Accelerometer + Magnetometer
- * Includes 3-element Rotation Vector fix, upright pitch hysteresis, and calibration detection.
+ * Manages compass heading with selectable sensor modes (Auto / RotationVector / Accel+Mag),
+ * sensitivity levels, 3-element RotationVector fix, upright pitch hysteresis,
+ * and CompassDiagnostics health evaluation.
  */
 public final class CompassSensorManager implements SensorEventListener {
 
-    public static final int MODE_OFF = -1;
     public static final int MODE_AUTO = 0;
     public static final int MODE_ROTATION_VECTOR = 1;
     public static final int MODE_ACCEL_MAG = 2;
 
-    public static final int HEALTH_GOOD = 0;
-    public static final int HEALTH_UNSTABLE = 1;
-    public static final int HEALTH_INTERFERENCE = 2;
-
     public interface Listener {
         void onHeadingChanged(float trueNorthHeadingDeg);
-        void onHealthChanged(int healthState);
+        void onCompassHealth(int healthState);
     }
 
-    private static final float MIN_NORMAL_FIELD_UT = 20f;
-    private static final float MAX_NORMAL_FIELD_UT = 70f;
     private static final double DECLINATION_REFRESH_DEG = 0.1;
     private static final long WATCHDOG_DELAY_MS = 2000L;
 
@@ -48,7 +41,7 @@ public final class CompassSensorManager implements SensorEventListener {
     private final Sensor rotationSensor;
     private final Sensor accelSensor;
     private final Sensor magSensor;
-    private final LowPassFilter filter = new LowPassFilter(0.18f);
+    private final LowPassFilter filter = new LowPassFilter(LowPassFilter.alphaForSensitivity(LowPassFilter.SENSITIVITY_BALANCED));
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final WatchdogRunnable watchdogRunnable = new WatchdogRunnable(this);
 
@@ -60,7 +53,9 @@ public final class CompassSensorManager implements SensorEventListener {
     private final float[] gravity = new float[3];
     private final float[] geomagnetic = new float[3];
 
-    private int requestedMode = MODE_OFF;
+    private int requestedMode = MODE_AUTO;
+    private int sensitivityLevel = LowPassFilter.SENSITIVITY_BALANCED;
+    private boolean running;
     private boolean usingRotationVector;
     private boolean receivedRotationEvent;
     private boolean uprightState;
@@ -69,8 +64,16 @@ public final class CompassSensorManager implements SensorEventListener {
     private boolean hasGeomagnetic;
     private float declinationDeg;
     private GeoPoint lastDeclinationPoint;
-    private boolean lowAccuracyFlag;
-    private boolean fieldAnomalyFlag;
+
+    private long startTimeMs;
+    private long lastEventMs;
+    private long rateWindowStartMs;
+    private int rateEventCount;
+    private float sampleRateHz;
+    private float lastFieldUt;
+    private boolean hasFieldReading;
+    private int lastAccuracy = -1;
+    private boolean hasAccuracyReading;
     private int lastHealthState = -1;
     private Listener listener;
 
@@ -94,6 +97,10 @@ public final class CompassSensorManager implements SensorEventListener {
         return rotationSensor != null || (accelSensor != null && magSensor != null);
     }
 
+    public boolean isRunning() {
+        return running;
+    }
+
     public boolean hasRotationVector() {
         return rotationSensor != null;
     }
@@ -108,6 +115,36 @@ public final class CompassSensorManager implements SensorEventListener {
 
     public int getMode() {
         return requestedMode;
+    }
+
+    public void setSensitivity(int level) {
+        this.sensitivityLevel = level;
+        this.filter.setAlpha(LowPassFilter.alphaForSensitivity(level));
+    }
+
+    public int getSensitivity() {
+        return sensitivityLevel;
+    }
+
+    public String getActiveSensorName() {
+        if (!isCompassAvailable()) return "None";
+        return usingRotationVector ? "RotationVector" : "Accel+Mag";
+    }
+
+    public float getLastFieldUt() {
+        return lastFieldUt;
+    }
+
+    public int getLastAccuracy() {
+        return lastAccuracy;
+    }
+
+    public float getSampleRateHz() {
+        return sampleRateHz;
+    }
+
+    public float getDeclinationDeg() {
+        return declinationDeg;
     }
 
     public void updateDeclination(GeoPoint point) {
@@ -130,19 +167,28 @@ public final class CompassSensorManager implements SensorEventListener {
     public void start(Listener listener) {
         this.listener = listener;
         mainHandler.removeCallbacks(watchdogRunnable);
-        if (requestedMode == MODE_OFF || sensorManager == null || !isCompassAvailable()) {
-            stop();
+        if (sensorManager == null || !isCompassAvailable()) {
+            running = false;
+            if (listener != null) {
+                listener.onCompassHealth(CompassHealth.UNAVAILABLE);
+            }
             return;
         }
         sensorManager.unregisterListener(this);
         filter.reset();
         hasGravity = false;
         hasGeomagnetic = false;
-        lowAccuracyFlag = false;
-        fieldAnomalyFlag = false;
+        hasFieldReading = false;
+        hasAccuracyReading = false;
         lastHealthState = -1;
         receivedRotationEvent = false;
         uprightState = false;
+        startTimeMs = System.currentTimeMillis();
+        lastEventMs = 0L;
+        rateWindowStartMs = startTimeMs;
+        rateEventCount = 0;
+        sampleRateHz = 0f;
+        running = true;
 
         boolean wantRotation = (requestedMode == MODE_ROTATION_VECTOR && rotationSensor != null)
                 || (requestedMode == MODE_AUTO && rotationSensor != null);
@@ -153,17 +199,16 @@ public final class CompassSensorManager implements SensorEventListener {
             if (magSensor != null) {
                 sensorManager.registerListener(this, magSensor, SensorManager.SENSOR_DELAY_NORMAL);
             }
-            if (requestedMode == MODE_AUTO && hasAccelMag()) {
-                mainHandler.postDelayed(watchdogRunnable, WATCHDOG_DELAY_MS);
-            }
         } else if (hasAccelMag()) {
             usingRotationVector = false;
             sensorManager.registerListener(this, accelSensor, SensorManager.SENSOR_DELAY_UI);
             sensorManager.registerListener(this, magSensor, SensorManager.SENSOR_DELAY_UI);
         }
+        mainHandler.postDelayed(watchdogRunnable, WATCHDOG_DELAY_MS);
     }
 
     public void stop() {
+        running = false;
         mainHandler.removeCallbacks(watchdogRunnable);
         if (sensorManager != null) {
             sensorManager.unregisterListener(this);
@@ -171,27 +216,34 @@ public final class CompassSensorManager implements SensorEventListener {
         listener = null;
     }
 
-    void onWatchdogTimeout() {
-        if (listener == null || receivedRotationEvent || !usingRotationVector || !hasAccelMag()) {
+    void onWatchdogTick() {
+        if (!running || listener == null) {
             return;
         }
-        // Fallback to classic Accel + Mag when Rotation Vector stays silent
-        sensorManager.unregisterListener(this);
-        usingRotationVector = false;
-        hasGravity = false;
-        hasGeomagnetic = false;
-        sensorManager.registerListener(this, accelSensor, SensorManager.SENSOR_DELAY_UI);
-        sensorManager.registerListener(this, magSensor, SensorManager.SENSOR_DELAY_UI);
+        if (requestedMode == MODE_AUTO && usingRotationVector && !receivedRotationEvent && hasAccelMag()) {
+            sensorManager.unregisterListener(this);
+            usingRotationVector = false;
+            hasGravity = false;
+            hasGeomagnetic = false;
+            startTimeMs = System.currentTimeMillis();
+            sensorManager.registerListener(this, accelSensor, SensorManager.SENSOR_DELAY_UI);
+            sensorManager.registerListener(this, magSensor, SensorManager.SENSOR_DELAY_UI);
+            mainHandler.postDelayed(watchdogRunnable, WATCHDOG_DELAY_MS);
+            return;
+        }
+        evaluateAndNotifyHealth();
+        mainHandler.postDelayed(watchdogRunnable, WATCHDOG_DELAY_MS);
     }
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        if (listener == null) return;
+        if (!running || listener == null) return;
 
+        long now = System.currentTimeMillis();
         boolean matrixReady = false;
+
         if (usingRotationVector && Build.VERSION.SDK_INT >= 9 && event.sensor.getType() == Api9.TYPE_ROTATION_VECTOR) {
             receivedRotationEvent = true;
-            mainHandler.removeCallbacks(watchdogRunnable);
             if (event.values.length == 3) {
                 System.arraycopy(event.values, 0, rotationVector3, 0, 3);
                 Api9.getRotationMatrixFromVector(rotationMatrix, rotationVector3);
@@ -211,9 +263,8 @@ public final class CompassSensorManager implements SensorEventListener {
             float mx = event.values[0];
             float my = event.values[1];
             float mz = event.values[2];
-            float magUt = (float) Math.sqrt(mx * mx + my * my + mz * mz);
-            fieldAnomalyFlag = (magUt < MIN_NORMAL_FIELD_UT || magUt > MAX_NORMAL_FIELD_UT);
-            notifyCalibrationIfChanged();
+            lastFieldUt = (float) Math.sqrt(mx * mx + my * my + mz * mz);
+            hasFieldReading = true;
 
             if (!usingRotationVector) {
                 smoothVector(event.values, geomagnetic);
@@ -224,43 +275,61 @@ public final class CompassSensorManager implements SensorEventListener {
             }
         }
 
-        if (!matrixReady) return;
+        if (matrixReady) {
+            lastEventMs = now;
+            rateEventCount++;
+            long elapsed = now - rateWindowStartMs;
+            if (elapsed >= 1000L) {
+                sampleRateHz = (rateEventCount * 1000f) / elapsed;
+                rateWindowStartMs = now;
+                rateEventCount = 0;
+            }
 
-        SensorManager.getOrientation(rotationMatrix, orientation);
-        float absPitchDeg = Math.abs((float) Math.toDegrees(orientation[1]));
-        if (!uprightState && absPitchDeg > 55f) {
-            uprightState = true;
-        } else if (uprightState && absPitchDeg < 35f) {
-            uprightState = false;
+            SensorManager.getOrientation(rotationMatrix, orientation);
+            float absPitchDeg = Math.abs((float) Math.toDegrees(orientation[1]));
+            if (!uprightState && absPitchDeg > 55f) {
+                uprightState = true;
+            } else if (uprightState && absPitchDeg < 35f) {
+                uprightState = false;
+            }
+
+            remapForDisplayRotation(uprightState);
+            SensorManager.getOrientation(remappedMatrix, orientation);
+            float magneticAzimuth = (float) Math.toDegrees(orientation[0]);
+            float trueNorthAzimuth = filter.filterAngle(magneticAzimuth + declinationDeg);
+            listener.onHeadingChanged(trueNorthAzimuth);
         }
 
-        remapForDisplayRotation(uprightState);
-        SensorManager.getOrientation(remappedMatrix, orientation);
-        float magneticAzimuth = (float) Math.toDegrees(orientation[0]);
-        float trueNorthAzimuth = filter.filterAngle(magneticAzimuth + declinationDeg);
-        listener.onHeadingChanged(trueNorthAzimuth);
+        evaluateAndNotifyHealth();
     }
 
     @Override
     public void onAccuracyChanged(Sensor sensor, int accuracy) {
+        if (!running) return;
         if (sensor.getType() == Sensor.TYPE_MAGNETIC_FIELD
                 || (Build.VERSION.SDK_INT >= 9 && sensor.getType() == Api9.TYPE_ROTATION_VECTOR)) {
-            lowAccuracyFlag = (accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE
-                    || accuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW);
-            notifyCalibrationIfChanged();
+            lastAccuracy = accuracy;
+            hasAccuracyReading = true;
+            evaluateAndNotifyHealth();
         }
     }
 
-    private void notifyCalibrationIfChanged() {
-        int health = HEALTH_GOOD;
-        if (fieldAnomalyFlag) {
-            health = HEALTH_INTERFERENCE;
-        } else if (lowAccuracyFlag) {
-            health = HEALTH_UNSTABLE;
-        }
-        if (health != lastHealthState && listener != null) {
+    private void evaluateAndNotifyHealth() {
+        if (!running || listener == null) return;
+        int health = CompassDiagnostics.evaluateHealth(
+                isCompassAvailable(),
+                running,
+                startTimeMs,
+                lastEventMs,
+                System.currentTimeMillis(),
+                lastFieldUt,
+                hasFieldReading,
+                lastAccuracy,
+                hasAccuracyReading
+        );
+        if (health != lastHealthState) {
             lastHealthState = health;
-            listener.onHealthChanged(health);
+            listener.onCompassHealth(health);
         }
     }
 
@@ -300,7 +369,7 @@ public final class CompassSensorManager implements SensorEventListener {
 
         @Override
         public void run() {
-            manager.onWatchdogTimeout();
+            manager.onWatchdogTick();
         }
     }
 

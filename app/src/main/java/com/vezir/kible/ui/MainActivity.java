@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -16,7 +17,6 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.BaseAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -28,6 +28,7 @@ import com.vezir.kible.data.map.TileRepository;
 import com.vezir.kible.data.prefs.AppPreferences;
 import com.vezir.kible.data.sensor.CompassSensorManager;
 import com.vezir.kible.domain.TileMath;
+import com.vezir.kible.domain.compass.CompassHealth;
 import com.vezir.kible.domain.model.GeoPoint;
 import com.vezir.kible.domain.model.MapLayer;
 import com.vezir.kible.platform.NetworkCompat;
@@ -35,8 +36,12 @@ import com.vezir.kible.platform.PermissionCompat;
 import com.vezir.kible.platform.WindowCompat;
 
 /**
- * Thin Activity host for Vezir Kible with expandable bottom menu,
- * compass trust/sensor mode selector, non-technical health indicator, and pin lock.
+ * Main Activity implementing PLAN.md:
+ * - Default "Don't trust compass" mode + Trust Onboarding & 10s test
+ * - Bottom-centered single "Araçlar" button + 4x2 ToolDockView
+ * - Geographic pin lock (pin follows GPS without auto-centering map)
+ * - Off-screen pin edge arrow tap-to-recenter
+ * - Unified CompassPanel & SettingsActivity
  */
 public final class MainActivity extends Activity implements
         View.OnClickListener,
@@ -44,16 +49,12 @@ public final class MainActivity extends Activity implements
         WindowCompat.InsetsConsumer,
         QiblaMapView.MapInteractionListener,
         CoarseLocationProvider.Listener,
-        CompassSensorManager.Listener {
+        CompassSensorManager.Listener,
+        ToolDockView.Listener,
+        CompassPanel.Callback,
+        TrustOnboardingDialog.Callback {
 
     private static final long ALIGNMENT_VIBRATION_COOLDOWN_MS = 4000L;
-    private static final int DIALOG_LAYER = 1;
-    private static final int DIALOG_SENSOR = 2;
-    private static final int DIALOG_BUTTON_STYLE = 3;
-
-    private static final int STYLE_BOTH = 0;
-    private static final int STYLE_ICON = 1;
-    private static final int STYLE_TEXT = 2;
 
     private AppPreferences prefs;
     private TileRepository tileRepository;
@@ -64,36 +65,22 @@ public final class MainActivity extends Activity implements
 
     private QiblaMapView mapView;
     private LinearLayout topHudCard;
-    private LinearLayout onboardingCard;
     private LinearLayout bottomContainer;
-    private LinearLayout menuPanel;
     private LinearLayout bottomBar;
+    private ToolDockView toolDock;
 
     private TextView txtQiblaAngle;
-    private TextView txtHeadingAngle;
-    private TextView txtCompassHealth;
+    private TextView txtHeadingChip;
     private TextView txtSunAngle;
     private TextView txtDistance;
     private TextView txtNearKaaba;
     private TextView txtAligned;
+    private TextView txtHealthBanner;
     private TextView txtStatus;
     private TextView txtAttribution;
-
     private Button btnGrantPermission;
-    private Button btnDismissOnboarding;
-    private Button btnMenu;
-    private Button btnRecenter;
-    private Button btnPinLock;
-    private Button btnLayer;
-    private Button btnSensor;
-    private Button btnRotationMode;
-    private Button btnResetNorth;
-    private Button btnButtonStyle;
-    private Button btnZoomIn;
-    private Button btnZoomOut;
 
-    private boolean menuOpen;
-    private int activeDialogType;
+    private boolean hasCenteredInitialFix;
     private boolean wasAligned;
     private long lastVibrateMs;
 
@@ -107,15 +94,10 @@ public final class MainActivity extends Activity implements
         compassManager = new CompassSensorManager(this);
         vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
 
-        int savedSensorMode = prefs.getSensorMode();
-        compassManager.setMode(savedSensorMode);
-        state.compassEnabled = (savedSensorMode != CompassSensorManager.MODE_OFF);
-        state.currentLayer = prefs.getMapLayer();
-        state.compassFollowMode = prefs.isCompassFollowMode();
-        state.buttonStyle = prefs.getButtonStyle();
-
+        loadPrefsIntoState();
         GeoPoint saved = prefs.getSavedPositionOrNull();
         state.setInitialSavedPoint(saved, prefs.isPinLocked());
+        hasCenteredInitialFix = (saved != null);
 
         GeoPoint mapCenter = saved != null ? saved : AppPreferences.NEUTRAL_MAP_CENTER;
         FrameLayout root = buildUi(mapCenter, saved != null, prefs.getZoomFloat());
@@ -123,11 +105,25 @@ public final class MainActivity extends Activity implements
         WindowCompat.applySystemBarInsets(root, this);
 
         refreshAllUi();
-        applyButtonStyles();
 
         if (!PermissionCompat.hasLocationPermission(this)) {
             PermissionCompat.requestLocation(this);
         }
+        if (!prefs.isTrustOnboardingDone()) {
+            new TrustOnboardingDialog(this, compassManager, this).showWelcome();
+        }
+    }
+
+    private void loadPrefsIntoState() {
+        state.compassTrusted = prefs.isCompassTrusted();
+        state.mapFollow = prefs.isMapFollow();
+        state.currentLayer = prefs.getMapLayer();
+        state.buttonStyle = prefs.getButtonStyle();
+        state.buttonSize = prefs.getButtonSize();
+        state.compactHud = prefs.isCompactHud();
+
+        compassManager.setMode(prefs.getCompassMode());
+        compassManager.setSensitivity(prefs.getCompassSensitivity());
     }
 
     @Override
@@ -143,8 +139,29 @@ public final class MainActivity extends Activity implements
     }
 
     @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        toolDock.rebuildGrid();
+        refreshDockState();
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (toolDock.isOpen()) {
+            toolDock.setOpen(false);
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        loadPrefsIntoState();
+        mapView.setMapLayer(state.currentLayer);
+        mapView.setCompassFollowMode(state.compassTrusted && state.mapFollow);
+        txtAttribution.setText(state.currentLayer.attributionText);
+
         tileRepository.clearMemoryFailures();
         state.offlineMapWarning = !NetworkCompat.isOnline(this) || NetworkCompat.isLegacyTlsUnsupported();
 
@@ -155,7 +172,7 @@ public final class MainActivity extends Activity implements
             btnGrantPermission.setVisibility(View.VISIBLE);
         }
 
-        if (state.compassEnabled && compassManager.isCompassAvailable()) {
+        if (state.compassTrusted && compassManager.isCompassAvailable()) {
             compassManager.start(this);
         } else {
             compassManager.stop();
@@ -170,7 +187,7 @@ public final class MainActivity extends Activity implements
         locationProvider.stop();
         compassManager.stop();
         if (state.activePoint != null) {
-            prefs.savePosition(state.activePoint, state.pinLocked);
+            prefs.savePosition(state.activePoint, !state.pinLocked);
         }
         prefs.saveZoomFloat(mapView.getZoom());
     }
@@ -183,19 +200,19 @@ public final class MainActivity extends Activity implements
 
     @Override
     public void onLocationFix(GeoPoint point, float accuracyMeters) {
-        boolean hadPosition = state.activePoint != null;
         state.onLocationFix(point, accuracyMeters);
         if (state.pinLocked) {
-            prefs.savePosition(point, true);
-            if (!hadPosition && mapView.getZoom() < 12f) {
-                mapView.setZoom(AppPreferences.DEFAULT_ZOOM_WITH_POS);
-                prefs.saveZoomFloat(AppPreferences.DEFAULT_ZOOM_WITH_POS);
+            prefs.savePosition(point, false);
+            if (!hasCenteredInitialFix) {
+                hasCenteredInitialFix = true;
+                if (mapView.getZoom() < 12f) {
+                    mapView.setZoom(AppPreferences.DEFAULT_ZOOM_WITH_POS);
+                    prefs.saveZoomFloat(AppPreferences.DEFAULT_ZOOM_WITH_POS);
+                }
                 mapView.setCameraAndPin(point, point, true);
             } else {
+                // PLAN.md: do NOT auto-center map on subsequent GPS fixes when locked
                 mapView.setPinPoint(point, true);
-                if (!hadPosition) {
-                    mapView.recenterCameraOnPin();
-                }
             }
             mapView.setAccuracyMeters(accuracyMeters);
             compassManager.updateDeclination(point);
@@ -205,21 +222,21 @@ public final class MainActivity extends Activity implements
 
     @Override
     public void onHeadingChanged(float trueNorthHeadingDeg) {
-        if (!state.compassEnabled) return;
+        if (!state.compassTrusted) return;
         state.hasHeading = true;
         state.headingDeg = trueNorthHeadingDeg;
-        if (state.compassFollowMode) {
+        if (state.mapFollow) {
             state.mapRotationDeg = ((-trueNorthHeadingDeg % 360f) + 360f) % 360f;
             mapView.setMapRotationDeg(state.mapRotationDeg);
-            updateResetNorthVisibility();
         }
         refreshCompassAndOverlays();
+        refreshDockState();
     }
 
     @Override
-    public void onHealthChanged(int healthState) {
+    public void onCompassHealth(int healthState) {
         state.compassHealth = healthState;
-        refreshCompassHealthUi();
+        refreshHealthBanner();
     }
 
     @Override
@@ -232,7 +249,7 @@ public final class MainActivity extends Activity implements
 
     @Override
     public void onPinMoveFinished(GeoPoint finalPinPoint) {
-        prefs.savePosition(finalPinPoint, state.pinLocked);
+        prefs.savePosition(finalPinPoint, !state.pinLocked);
     }
 
     @Override
@@ -242,14 +259,13 @@ public final class MainActivity extends Activity implements
 
     @Override
     public void onUserRotatedMap(float rotationDeg) {
-        if (state.compassFollowMode) {
-            state.compassFollowMode = false;
-            prefs.saveCompassFollowMode(false);
+        if (state.mapFollow) {
+            state.mapFollow = false;
+            prefs.saveMapFollow(false);
             mapView.setCompassFollowMode(false);
-            applyButtonStyles();
         }
         state.mapRotationDeg = rotationDeg;
-        updateResetNorthVisibility();
+        refreshDockState();
     }
 
     @Override
@@ -260,48 +276,25 @@ public final class MainActivity extends Activity implements
 
     @Override
     public void onMapSingleTapped() {
-        if (menuOpen) {
-            setMenuOpen(false);
+        if (toolDock.isOpen()) {
+            toolDock.setOpen(false);
         }
     }
 
     @Override
-    public void onClick(View v) {
-        if (v == btnMenu) {
-            setMenuOpen(!menuOpen);
-            return;
-        }
+    public void onOffscreenPinTapped() {
+        mapView.recenterCameraOnPin();
+    }
 
-        if (v == btnGrantPermission) {
-            PermissionCompat.requestLocation(this);
-            return;
-        }
-        if (v == btnDismissOnboarding) {
-            prefs.setOnboardingDismissed();
-            onboardingCard.setVisibility(View.GONE);
-            return;
-        }
-        if (v == txtAttribution) {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW,
-                        Uri.parse(state.currentLayer.attributionUrl)));
-            } catch (Exception ignored) {
-            }
-            return;
-        }
-
-        // Actions inside the expandable menu close the menu after click
-        if (v == btnZoomIn) {
-            float z = TileMath.clampZoom(mapView.getZoom() + 1.0f);
-            mapView.setZoom(z);
-            prefs.saveZoomFloat(z);
-        } else if (v == btnZoomOut) {
-            float z = TileMath.clampZoom(mapView.getZoom() - 1.0f);
-            mapView.setZoom(z);
-            prefs.saveZoomFloat(z);
-        } else if (v == btnRecenter) {
+    // ToolDockView.Listener
+    @Override
+    public void onDockRecenter() {
+        if (!state.pinLocked) {
+            // PLAN.md: in manual mode, recenter = GPS + lock + center
             if (state.recenterToLive(locationProvider.getLastKnownPoint(), locationProvider.getLastKnownAccuracy())) {
-                prefs.savePosition(state.activePoint, state.pinLocked);
+                prefs.savePinLocked(true);
+                prefs.savePosition(state.activePoint, false);
+                mapView.setPinLocked(true);
                 if (mapView.getZoom() < 12f) {
                     mapView.setZoom(AppPreferences.DEFAULT_ZOOM_WITH_POS);
                 }
@@ -311,96 +304,55 @@ public final class MainActivity extends Activity implements
             } else {
                 mapView.recenterCameraOnPin();
             }
-            tileRepository.clearMemoryFailures();
-            state.offlineMapWarning = !NetworkCompat.isOnline(this) || NetworkCompat.isLegacyTlsUnsupported();
-            refreshAllUi();
-        } else if (v == btnPinLock) {
-            state.pinLocked = !state.pinLocked;
-            prefs.savePinLocked(state.pinLocked);
-            mapView.setPinLocked(state.pinLocked);
-            if (state.pinLocked) {
-                GeoPoint live = locationProvider.getLastKnownPoint();
-                float acc = locationProvider.getLastKnownAccuracy();
-                if (state.recenterToLive(live, acc)) {
-                    prefs.savePosition(state.activePoint, true);
-                    mapView.setPinPoint(state.activePoint, true);
-                    mapView.setAccuracyMeters(state.accuracyMeters);
-                    compassManager.updateDeclination(state.activePoint);
-                }
-            }
-            applyButtonStyles();
-            refreshAllUi();
-        } else if (v == btnLayer) {
-            showLayerPickerDialog();
-        } else if (v == btnSensor) {
-            showSensorPickerDialog();
-        } else if (v == btnRotationMode) {
-            state.compassFollowMode = !state.compassFollowMode;
-            prefs.saveCompassFollowMode(state.compassFollowMode);
-            mapView.setCompassFollowMode(state.compassFollowMode);
-            if (state.compassFollowMode && state.hasHeading) {
-                state.mapRotationDeg = ((-state.headingDeg % 360f) + 360f) % 360f;
-                mapView.setMapRotationDeg(state.mapRotationDeg);
-                updateResetNorthVisibility();
-            }
-            applyButtonStyles();
-            refreshCompassAndOverlays();
-        } else if (v == btnResetNorth) {
-            state.compassFollowMode = false;
-            prefs.saveCompassFollowMode(false);
-            mapView.setCompassFollowMode(false);
-            state.mapRotationDeg = 0f;
-            mapView.setMapRotationDeg(0f);
-            updateResetNorthVisibility();
-            applyButtonStyles();
-        } else if (v == btnButtonStyle) {
-            showButtonStyleDialog();
+        } else {
+            // PLAN.md: in locked mode, recenter = only center camera on pin
+            mapView.recenterCameraOnPin();
         }
-
-        setMenuOpen(false);
+        tileRepository.clearMemoryFailures();
+        state.offlineMapWarning = !NetworkCompat.isOnline(this) || NetworkCompat.isLegacyTlsUnsupported();
+        refreshAllUi();
     }
 
     @Override
-    public void onClick(DialogInterface dialog, int which) {
-        if (activeDialogType == DIALOG_LAYER) {
-            if (which >= 0 && which < MapLayer.ALL.length) {
-                state.currentLayer = MapLayer.ALL[which];
-                prefs.saveMapLayer(state.currentLayer);
-                mapView.setMapLayer(state.currentLayer);
-                tileRepository.clearMemoryFailures();
-                txtAttribution.setText(state.currentLayer.attributionText);
-            }
-        } else if (activeDialogType == DIALOG_SENSOR) {
-            int mode = indexToSensorMode(which);
-            prefs.saveSensorMode(mode);
-            compassManager.setMode(mode);
-            state.compassEnabled = (mode != CompassSensorManager.MODE_OFF);
-            state.hasHeading = false;
-            state.compassHealth = CompassSensorManager.HEALTH_GOOD;
-            if (state.compassEnabled && compassManager.isCompassAvailable()) {
-                compassManager.start(this);
-            } else {
-                compassManager.stop();
-            }
-            refreshAllUi();
-            applyButtonStyles();
-        } else if (activeDialogType == DIALOG_BUTTON_STYLE) {
-            if (which >= 0 && which <= 2) {
-                state.buttonStyle = which;
-                prefs.saveButtonStyle(which);
-                applyButtonStyles();
+    public void onDockTogglePinLock() {
+        if (state.pinLocked) {
+            state.pinLocked = false;
+            prefs.savePinLocked(false);
+            mapView.setPinLocked(false);
+        } else {
+            state.pinLocked = true;
+            prefs.savePinLocked(true);
+            mapView.setPinLocked(true);
+            if (state.recenterToLive(locationProvider.getLastKnownPoint(), locationProvider.getLastKnownAccuracy())) {
+                prefs.savePosition(state.activePoint, false);
+                mapView.setCameraAndPin(state.activePoint, state.activePoint, true);
+                mapView.setAccuracyMeters(state.accuracyMeters);
+                compassManager.updateDeclination(state.activePoint);
             }
         }
-        dialog.dismiss();
+        refreshAllUi();
     }
 
-    private void setMenuOpen(boolean open) {
-        menuOpen = open;
-        menuPanel.setVisibility(open ? View.VISIBLE : View.GONE);
+    @Override
+    public void onDockToggleMapFollow() {
+        if (!state.compassTrusted) {
+            toolDock.setOpen(false);
+            onDockOpenCompass();
+            return;
+        }
+        state.mapFollow = !state.mapFollow;
+        prefs.saveMapFollow(state.mapFollow);
+        mapView.setCompassFollowMode(state.mapFollow);
+        if (state.mapFollow && state.hasHeading) {
+            state.mapRotationDeg = ((-state.headingDeg % 360f) + 360f) % 360f;
+            mapView.setMapRotationDeg(state.mapRotationDeg);
+        }
+        refreshCompassAndOverlays();
+        refreshDockState();
     }
 
-    private void showLayerPickerDialog() {
-        activeDialogType = DIALOG_LAYER;
+    @Override
+    public void onDockOpenLayer() {
         String[] items = new String[]{
                 getString(R.string.layer_osm),
                 getString(R.string.layer_osm_dark),
@@ -424,53 +376,142 @@ public final class MainActivity extends Activity implements
                 .show();
     }
 
-    private void showSensorPickerDialog() {
-        activeDialogType = DIALOG_SENSOR;
-        String[] titles = new String[]{
-                getString(R.string.compass_mode_off),
-                getString(R.string.compass_mode_auto),
-                getString(R.string.compass_mode_rotation),
-                getString(R.string.compass_mode_accel_mag)
-        };
-        String[] descs = new String[]{
-                getString(R.string.compass_mode_off_desc),
-                getString(R.string.compass_mode_auto_desc),
-                getString(R.string.compass_mode_rotation_desc),
-                getString(R.string.compass_mode_accel_mag_desc)
-        };
-        int checked = sensorModeToIndex(compassManager.getMode());
-        SensorModeAdapter adapter = new SensorModeAdapter(this, titles, descs, checked);
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_choose_sensor)
-                .setAdapter(adapter, this)
-                .show();
+    @Override
+    public void onDockOpenCompass() {
+        new CompassPanel(this, this).show(
+                state.compassTrusted,
+                compassManager.getMode(),
+                compassManager.getSensitivity(),
+                state.compassHealth,
+                compassManager.isCompassAvailable()
+        );
     }
 
-    private void showButtonStyleDialog() {
-        activeDialogType = DIALOG_BUTTON_STYLE;
-        String[] items = new String[]{
-                getString(R.string.style_both),
-                getString(R.string.style_icon),
-                getString(R.string.style_text)
-        };
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.dialog_button_style)
-                .setSingleChoiceItems(items, state.buttonStyle, this)
-                .show();
+    @Override
+    public void onDockZoomIn() {
+        float z = TileMath.clampZoom(mapView.getZoom() + 1.0f);
+        mapView.setZoom(z);
+        prefs.saveZoomFloat(z);
     }
 
-    private static int sensorModeToIndex(int mode) {
-        if (mode == CompassSensorManager.MODE_AUTO) return 1;
-        if (mode == CompassSensorManager.MODE_ROTATION_VECTOR) return 2;
-        if (mode == CompassSensorManager.MODE_ACCEL_MAG) return 3;
-        return 0; // MODE_OFF
+    @Override
+    public void onDockZoomOut() {
+        float z = TileMath.clampZoom(mapView.getZoom() - 1.0f);
+        mapView.setZoom(z);
+        prefs.saveZoomFloat(z);
     }
 
-    private static int indexToSensorMode(int index) {
-        if (index == 1) return CompassSensorManager.MODE_AUTO;
-        if (index == 2) return CompassSensorManager.MODE_ROTATION_VECTOR;
-        if (index == 3) return CompassSensorManager.MODE_ACCEL_MAG;
-        return CompassSensorManager.MODE_OFF;
+    @Override
+    public void onDockResetNorth() {
+        state.mapFollow = false;
+        prefs.saveMapFollow(false);
+        mapView.setCompassFollowMode(false);
+        state.mapRotationDeg = 0f;
+        mapView.setMapRotationDeg(0f);
+        refreshDockState();
+    }
+
+    @Override
+    public void onDockOpenSettings() {
+        Intent intent = new Intent(this, SettingsActivity.class);
+        intent.putExtra("active_sensor", compassManager.getActiveSensorName());
+        intent.putExtra("field_ut", compassManager.getLastFieldUt());
+        intent.putExtra("accuracy", compassManager.getLastAccuracy());
+        intent.putExtra("rate_hz", compassManager.getSampleRateHz());
+        intent.putExtra("declination", compassManager.getDeclinationDeg());
+        startActivity(intent);
+    }
+
+    // CompassPanel.Callback
+    @Override
+    public void onCompassTrustChanged(boolean trusted) {
+        state.compassTrusted = trusted;
+        prefs.saveCompassTrusted(trusted);
+        state.hasHeading = false;
+        state.healthWarningDismissed = false;
+        if (trusted) {
+            state.mapFollow = true;
+            prefs.saveMapFollow(true);
+            mapView.setCompassFollowMode(true);
+            if (compassManager.isCompassAvailable()) {
+                compassManager.start(this);
+            } else {
+                state.compassHealth = CompassHealth.UNAVAILABLE;
+            }
+        } else {
+            state.mapFollow = false;
+            prefs.saveMapFollow(false);
+            mapView.setCompassFollowMode(false);
+            compassManager.stop();
+        }
+        refreshAllUi();
+    }
+
+    @Override
+    public void onCompassModeSelected(int mode) {
+        prefs.saveCompassMode(mode);
+        compassManager.setMode(mode);
+        state.hasHeading = false;
+        if (state.compassTrusted && compassManager.isCompassAvailable()) {
+            compassManager.start(this);
+        }
+        refreshAllUi();
+    }
+
+    @Override
+    public void onCompassSensitivitySelected(int level) {
+        prefs.saveCompassSensitivity(level);
+        compassManager.setSensitivity(level);
+    }
+
+    @Override
+    public void onStartCompassTest() {
+        new TrustOnboardingDialog(this, compassManager, this).showCompassTest();
+    }
+
+    @Override
+    public void onRetryCompass() {
+        state.healthWarningDismissed = false;
+        if (state.compassTrusted && compassManager.isCompassAvailable()) {
+            compassManager.start(this);
+        }
+        refreshHealthBanner();
+    }
+
+    @Override
+    public void onOnboardingCompleted(boolean trustCompass, float testDeltaDeg) {
+        prefs.setTrustOnboardingDone();
+        if (testDeltaDeg >= 0f) {
+            prefs.saveLastTestDelta(testDeltaDeg);
+        }
+        onCompassTrustChanged(trustCompass);
+    }
+
+    @Override
+    public void onClick(DialogInterface dialog, int which) {
+        if (which >= 0 && which < MapLayer.ALL.length) {
+            state.currentLayer = MapLayer.ALL[which];
+            prefs.saveMapLayer(state.currentLayer);
+            mapView.setMapLayer(state.currentLayer);
+            tileRepository.clearMemoryFailures();
+            txtAttribution.setText(state.currentLayer.attributionText);
+        }
+        dialog.dismiss();
+    }
+
+    @Override
+    public void onClick(View v) {
+        if (v == btnGrantPermission) {
+            PermissionCompat.requestLocation(this);
+        } else if (v == txtAttribution) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW,
+                        Uri.parse(state.currentLayer.attributionUrl)));
+            } catch (Exception ignored) {
+            }
+        } else if (v == txtHealthBanner) {
+            onDockOpenCompass();
+        }
     }
 
     @Override
@@ -501,7 +542,7 @@ public final class MainActivity extends Activity implements
 
         mapView = new QiblaMapView(this, tileRepository);
         mapView.setMapLayer(state.currentLayer);
-        mapView.setCompassFollowMode(state.compassFollowMode);
+        mapView.setCompassFollowMode(state.compassTrusted && state.mapFollow);
         mapView.setPinLocked(state.pinLocked);
         mapView.setCameraAndPin(initialCenter, initialCenter, hasPos);
         mapView.setZoom(initialZoom);
@@ -514,38 +555,38 @@ public final class MainActivity extends Activity implements
         topHudCard = new LinearLayout(this);
         topHudCard.setOrientation(LinearLayout.VERTICAL);
         topHudCard.setPadding(dp(14), dp(10), dp(14), dp(10));
-        topHudCard.setBackgroundDrawable(makeCardBackground(Color.argb(225, 11, 36, 25), Color.rgb(212, 175, 55)));
+        topHudCard.setBackgroundDrawable(makeCardBg(Color.argb(225, 11, 36, 25), Color.rgb(212, 175, 55)));
 
         TextView txtTitle = new TextView(this);
         txtTitle.setText(R.string.app_name);
         txtTitle.setTextColor(Color.rgb(212, 175, 55));
-        txtTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f);
+        txtTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
         txtTitle.setTypeface(Typeface.DEFAULT_BOLD);
         topHudCard.addView(txtTitle);
 
         LinearLayout metricsRow = new LinearLayout(this);
         metricsRow.setOrientation(LinearLayout.HORIZONTAL);
-        metricsRow.setPadding(0, dp(4), 0, 0);
+        metricsRow.setPadding(0, dp(3), 0, 0);
 
         txtQiblaAngle = createMetricText(Color.WHITE, 14f);
-        txtHeadingAngle = createMetricText(Color.rgb(170, 220, 200), 14f);
-        txtSunAngle = createMetricText(Color.rgb(255, 213, 79), 13f);
         txtDistance = createMetricText(Color.rgb(210, 210, 210), 13f);
-
         metricsRow.addView(txtQiblaAngle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        metricsRow.addView(txtHeadingAngle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        metricsRow.addView(txtDistance, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         topHudCard.addView(metricsRow);
 
         LinearLayout subMetricsRow = new LinearLayout(this);
         subMetricsRow.setOrientation(LinearLayout.HORIZONTAL);
-        subMetricsRow.addView(txtDistance, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        txtHeadingChip = createMetricText(Color.rgb(170, 220, 200), 13f);
+        txtSunAngle = createMetricText(Color.rgb(255, 213, 79), 13f);
+        subMetricsRow.addView(txtHeadingChip, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         subMetricsRow.addView(txtSunAngle, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         topHudCard.addView(subMetricsRow);
 
-        txtCompassHealth = createMetricText(Color.rgb(160, 230, 180), 12f);
-        txtCompassHealth.setPadding(0, dp(3), 0, 0);
-        txtCompassHealth.setVisibility(View.GONE);
-        topHudCard.addView(txtCompassHealth);
+        txtHealthBanner = createMetricText(Color.rgb(255, 224, 130), 12f);
+        txtHealthBanner.setPadding(0, dp(3), 0, 0);
+        txtHealthBanner.setVisibility(View.GONE);
+        txtHealthBanner.setOnClickListener(this);
+        topHudCard.addView(txtHealthBanner);
 
         txtAligned = createMetricText(Color.rgb(46, 204, 113), 13f);
         txtAligned.setTypeface(Typeface.DEFAULT_BOLD);
@@ -553,27 +594,10 @@ public final class MainActivity extends Activity implements
         txtAligned.setVisibility(View.GONE);
         topHudCard.addView(txtAligned);
 
-        txtNearKaaba = createMetricText(Color.rgb(255, 224, 130), 13f);
-        txtNearKaaba.setPadding(0, dp(4), 0, 0);
+        txtNearKaaba = createMetricText(Color.rgb(255, 224, 130), 12f);
+        txtNearKaaba.setPadding(0, dp(3), 0, 0);
         txtNearKaaba.setVisibility(View.GONE);
         topHudCard.addView(txtNearKaaba);
-
-        onboardingCard = new LinearLayout(this);
-        onboardingCard.setOrientation(LinearLayout.VERTICAL);
-        onboardingCard.setPadding(0, dp(8), 0, 0);
-        onboardingCard.setVisibility(prefs.isOnboardingDismissed() ? View.GONE : View.VISIBLE);
-
-        TextView txtHint = createMetricText(Color.rgb(220, 240, 230), 12f);
-        txtHint.setText(R.string.onboarding_hint);
-        onboardingCard.addView(txtHint);
-
-        btnDismissOnboarding = createActionButton(getString(R.string.btn_dismiss), 12f);
-        btnDismissOnboarding.setOnClickListener(this);
-        LinearLayout.LayoutParams dismissLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        dismissLp.setMargins(0, dp(4), 0, 0);
-        onboardingCard.addView(btnDismissOnboarding, dismissLp);
-        topHudCard.addView(onboardingCard);
 
         FrameLayout.LayoutParams topLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -582,91 +606,45 @@ public final class MainActivity extends Activity implements
         topLp.setMargins(dp(12), dp(12), dp(12), 0);
         root.addView(topHudCard, topLp);
 
-        // Bottom container: expandable menu panel + status bar + single Menu button
+        // Bottom container: status bar + centered ToolDockView
         bottomContainer = new LinearLayout(this);
         bottomContainer.setOrientation(LinearLayout.VERTICAL);
 
-        menuPanel = new LinearLayout(this);
-        menuPanel.setOrientation(LinearLayout.VERTICAL);
-        menuPanel.setPadding(dp(10), dp(10), dp(10), dp(10));
-        menuPanel.setBackgroundDrawable(makeCardBackground(Color.argb(240, 11, 30, 22), Color.rgb(212, 175, 55)));
-        menuPanel.setVisibility(View.GONE);
-
-        btnRecenter = createMenuButton();
-        btnPinLock = createMenuButton();
-        btnLayer = createMenuButton();
-        btnSensor = createMenuButton();
-        btnRotationMode = createMenuButton();
-        btnResetNorth = createMenuButton();
-        btnButtonStyle = createMenuButton();
-        btnZoomIn = createMenuButton();
-        btnZoomOut = createMenuButton();
-
-        LinearLayout row1 = makeMenuRow();
-        row1.addView(btnRecenter, makeRowCellLp(true));
-        row1.addView(btnPinLock, makeRowCellLp(false));
-        menuPanel.addView(row1, makeRowLp());
-
-        LinearLayout row2 = makeMenuRow();
-        row2.addView(btnLayer, makeRowCellLp(true));
-        row2.addView(btnSensor, makeRowCellLp(false));
-        menuPanel.addView(row2, makeRowLp());
-
-        LinearLayout row3 = makeMenuRow();
-        row3.addView(btnRotationMode, makeRowCellLp(true));
-        row3.addView(btnResetNorth, makeRowCellLp(false));
-        menuPanel.addView(row3, makeRowLp());
-
-        LinearLayout row4 = makeMenuRow();
-        row4.addView(btnButtonStyle, makeRowCellLp(true));
-        row4.addView(btnZoomIn, makeRowCellLp(true));
-        row4.addView(btnZoomOut, makeRowCellLp(false));
-        menuPanel.addView(row4);
-
-        LinearLayout.LayoutParams menuPanelLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        menuPanelLp.setMargins(0, 0, 0, dp(8));
-        bottomContainer.addView(menuPanel, menuPanelLp);
-
-        // Bottom row: Status bar on left + single Menu FAB on right
-        LinearLayout bottomActionRow = new LinearLayout(this);
-        bottomActionRow.setOrientation(LinearLayout.HORIZONTAL);
-        bottomActionRow.setGravity(Gravity.BOTTOM);
-
         bottomBar = new LinearLayout(this);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
-        bottomBar.setPadding(dp(12), dp(8), dp(12), dp(8));
-        bottomBar.setBackgroundDrawable(makeCardBackground(Color.argb(220, 14, 22, 19), Color.rgb(46, 90, 70)));
+        bottomBar.setPadding(dp(12), dp(7), dp(12), dp(7));
+        bottomBar.setBackgroundDrawable(makeCardBg(Color.argb(215, 14, 22, 19), Color.rgb(46, 90, 70)));
 
         txtStatus = createMetricText(Color.rgb(225, 235, 230), 12f);
         bottomBar.addView(txtStatus);
 
-        btnGrantPermission = createActionButton(getString(R.string.btn_grant_permission), 12f);
+        btnGrantPermission = new Button(this);
+        btnGrantPermission.setText(R.string.btn_grant_permission);
+        btnGrantPermission.setTextColor(Color.WHITE);
+        btnGrantPermission.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        btnGrantPermission.setMinimumHeight(dp(48));
+        btnGrantPermission.setBackgroundDrawable(makeCardBg(Color.argb(230, 15, 81, 50), Color.rgb(212, 175, 55)));
         btnGrantPermission.setVisibility(View.GONE);
         btnGrantPermission.setOnClickListener(this);
         LinearLayout.LayoutParams permLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT);
-        permLp.setMargins(0, dp(6), 0, 0);
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        permLp.setMargins(0, dp(4), 0, 0);
         bottomBar.addView(btnGrantPermission, permLp);
 
         txtAttribution = createMetricText(Color.rgb(160, 200, 180), 11f);
         txtAttribution.setText(state.currentLayer.attributionText);
-        txtAttribution.setPadding(0, dp(3), 0, 0);
+        txtAttribution.setPadding(0, dp(2), 0, 0);
         txtAttribution.setOnClickListener(this);
         bottomBar.addView(txtAttribution);
 
-        LinearLayout.LayoutParams statusLp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        statusLp.setMargins(0, 0, dp(8), 0);
-        bottomActionRow.addView(bottomBar, statusLp);
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        barLp.setMargins(0, 0, 0, dp(8));
+        bottomContainer.addView(bottomBar, barLp);
 
-        btnMenu = createActionButton("", 14f);
-        btnMenu.setOnClickListener(this);
-        bottomActionRow.addView(btnMenu, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        bottomContainer.addView(bottomActionRow);
+        toolDock = new ToolDockView(this, this);
+        bottomContainer.addView(toolDock, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         FrameLayout.LayoutParams bottomLp = new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -676,71 +654,6 @@ public final class MainActivity extends Activity implements
         root.addView(bottomContainer, bottomLp);
 
         return root;
-    }
-
-    private LinearLayout makeMenuRow() {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        return row;
-    }
-
-    private LinearLayout.LayoutParams makeRowLp() {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, 0, dp(6));
-        return lp;
-    }
-
-    private LinearLayout.LayoutParams makeRowCellLp(boolean rightMargin) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        if (rightMargin) {
-            lp.setMargins(0, 0, dp(6), 0);
-        }
-        return lp;
-    }
-
-    private Button createMenuButton() {
-        Button btn = createActionButton("", 12f);
-        btn.setOnClickListener(this);
-        return btn;
-    }
-
-    private void applyButtonStyles() {
-        btnMenu.setText(formatButtonLabel("☰", getString(R.string.btn_menu)));
-        btnRecenter.setText(formatButtonLabel("⌖", getString(R.string.btn_recenter)));
-        btnPinLock.setText(formatButtonLabel(
-                state.pinLocked ? "🔒" : "🔓",
-                getString(state.pinLocked ? R.string.btn_unlock_pin : R.string.btn_lock_pin)));
-        btnLayer.setText(formatButtonLabel("🗺", getString(R.string.btn_layer)));
-        btnSensor.setText(formatButtonLabel("🧭", getString(R.string.btn_sensor)));
-        btnRotationMode.setText(formatButtonLabel(
-                "↻",
-                getString(state.compassFollowMode ? R.string.btn_mode_compass_follow : R.string.btn_mode_free)));
-        btnResetNorth.setText(formatButtonLabel("⬆", getString(R.string.btn_reset_north)));
-        btnButtonStyle.setText(formatButtonLabel("⚙", getString(R.string.btn_button_style)));
-        btnZoomIn.setText("+");
-        btnZoomOut.setText("−");
-
-        btnRotationMode.setVisibility(state.compassEnabled ? View.VISIBLE : View.GONE);
-        updateResetNorthVisibility();
-
-        btnPinLock.setBackgroundDrawable(makeCardBackground(
-                state.pinLocked ? Color.argb(235, 15, 81, 50) : Color.argb(235, 150, 95, 20),
-                Color.rgb(212, 175, 55)));
-        btnRotationMode.setBackgroundDrawable(makeCardBackground(
-                state.compassFollowMode ? Color.argb(235, 15, 81, 50) : Color.argb(235, 60, 75, 68),
-                Color.rgb(212, 175, 55)));
-    }
-
-    private String formatButtonLabel(String icon, String text) {
-        if (state.buttonStyle == STYLE_ICON) return icon;
-        if (state.buttonStyle == STYLE_TEXT) return text;
-        return icon + " " + text;
-    }
-
-    private void updateResetNorthVisibility() {
-        btnResetNorth.setVisibility(state.mapRotationDeg != 0f ? View.VISIBLE : View.GONE);
     }
 
     private void refreshAllUi() {
@@ -760,9 +673,9 @@ public final class MainActivity extends Activity implements
             }
 
             txtNearKaaba.setText(R.string.status_near_kaaba);
-            txtNearKaaba.setVisibility(state.qiblaResult.nearKaaba ? View.VISIBLE : View.GONE);
+            txtNearKaaba.setVisibility(!state.compactHud && state.qiblaResult.nearKaaba ? View.VISIBLE : View.GONE);
 
-            if (state.solarPosition != null && state.solarPosition.isDaylight()) {
+            if (!state.compactHud && state.solarPosition != null && state.solarPosition.isDaylight()) {
                 int sunDeg = (int) Math.round(state.solarPosition.azimuthDegrees) % 360;
                 txtSunAngle.setText(getString(R.string.sun_angle_label, sunDeg));
                 txtSunAngle.setVisibility(View.VISIBLE);
@@ -770,50 +683,61 @@ public final class MainActivity extends Activity implements
                 txtSunAngle.setVisibility(View.INVISIBLE);
             }
         }
-        refreshCompassHealthUi();
+        refreshHealthBanner();
         refreshCompassAndOverlays();
+        refreshDockState();
         updateStatusBanner();
     }
 
-    private void refreshCompassHealthUi() {
-        if (!state.compassEnabled || !compassManager.isCompassAvailable()) {
-            txtCompassHealth.setVisibility(View.GONE);
+    private void refreshDockState() {
+        toolDock.updateState(
+                state.buttonStyle,
+                state.buttonSize,
+                state.pinLocked,
+                state.compassTrusted,
+                state.mapFollow,
+                state.mapRotationDeg != 0f
+        );
+    }
+
+    private void refreshHealthBanner() {
+        if (!state.compassTrusted || !prefs.areHealthWarningsEnabled()
+                || state.compassHealth == CompassHealth.GOOD) {
+            txtHealthBanner.setVisibility(View.GONE);
             return;
         }
-        txtCompassHealth.setVisibility(View.VISIBLE);
-        if (state.compassHealth == CompassSensorManager.HEALTH_INTERFERENCE) {
-            txtCompassHealth.setText(R.string.health_interference);
-            txtCompassHealth.setTextColor(Color.rgb(255, 138, 128));
-        } else if (state.compassHealth == CompassSensorManager.HEALTH_UNSTABLE) {
-            txtCompassHealth.setText(R.string.health_unstable);
-            txtCompassHealth.setTextColor(Color.rgb(255, 224, 130));
+        txtHealthBanner.setVisibility(View.VISIBLE);
+        if (state.compassHealth == CompassHealth.UNAVAILABLE) {
+            txtHealthBanner.setText(R.string.health_unavailable);
+        } else if (state.compassHealth == CompassHealth.UNRESPONSIVE) {
+            txtHealthBanner.setText(R.string.health_unresponsive);
+        } else if (state.compassHealth == CompassHealth.INTERFERENCE) {
+            txtHealthBanner.setText(R.string.health_interference);
         } else {
-            txtCompassHealth.setText(R.string.health_good);
-            txtCompassHealth.setTextColor(Color.rgb(160, 230, 180));
+            txtHealthBanner.setText(R.string.health_unstable);
         }
     }
 
     private void refreshCompassAndOverlays() {
-        if (!state.compassEnabled) {
-            txtHeadingAngle.setVisibility(View.GONE);
+        if (!state.compassTrusted) {
+            txtHeadingChip.setText(R.string.compass_off_chip);
+            txtHeadingChip.setTextColor(Color.rgb(180, 195, 188));
         } else if (!compassManager.isCompassAvailable()) {
-            txtHeadingAngle.setText(R.string.heading_unavailable);
-            txtHeadingAngle.setTextColor(Color.rgb(255, 140, 140));
-            txtHeadingAngle.setVisibility(View.VISIBLE);
+            txtHeadingChip.setText(R.string.heading_unavailable);
+            txtHeadingChip.setTextColor(Color.rgb(255, 140, 140));
         } else if (state.hasHeading) {
             int roundedHeading = (int) Math.round(state.headingDeg) % 360;
-            txtHeadingAngle.setText(getString(R.string.heading_angle_label, roundedHeading));
-            txtHeadingAngle.setTextColor(Color.rgb(170, 220, 200));
-            txtHeadingAngle.setVisibility(View.VISIBLE);
+            txtHeadingChip.setText(getString(R.string.heading_angle_label, roundedHeading));
+            txtHeadingChip.setTextColor(Color.rgb(170, 220, 200));
         } else {
-            txtHeadingAngle.setText(R.string.heading_waiting);
-            txtHeadingAngle.setTextColor(Color.rgb(255, 224, 130));
-            txtHeadingAngle.setVisibility(View.VISIBLE);
+            txtHeadingChip.setText(R.string.heading_waiting);
+            txtHeadingChip.setTextColor(Color.rgb(255, 224, 130));
         }
+        txtHeadingChip.setVisibility(View.VISIBLE);
 
         boolean aligned = state.isAligned();
         txtAligned.setVisibility(aligned ? View.VISIBLE : View.GONE);
-        if (aligned && !wasAligned) {
+        if (aligned && !wasAligned && prefs.isVibrationEnabled()) {
             long now = System.currentTimeMillis();
             if (vibrator != null && (now - lastVibrateMs) > ALIGNMENT_VIBRATION_COOLDOWN_MS) {
                 lastVibrateMs = now;
@@ -832,7 +756,7 @@ public final class MainActivity extends Activity implements
         mapView.updateOverlays(
                 state.activePoint != null,
                 bearing,
-                state.compassEnabled,
+                state.compassTrusted,
                 state.headingDeg,
                 state.hasHeading,
                 sunAz,
@@ -851,7 +775,7 @@ public final class MainActivity extends Activity implements
             txtStatus.setText(R.string.status_waiting_location);
         } else if (!state.pinLocked) {
             txtStatus.setText(R.string.status_pin_unlocked);
-        } else if (!state.compassEnabled) {
+        } else if (!state.compassTrusted) {
             txtStatus.setText(R.string.status_compass_off);
         } else {
             txtStatus.setText(R.string.status_pin_locked);
@@ -865,17 +789,7 @@ public final class MainActivity extends Activity implements
         return tv;
     }
 
-    private Button createActionButton(String label, float sp) {
-        Button btn = new Button(this);
-        btn.setText(label);
-        btn.setTextColor(Color.WHITE);
-        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
-        btn.setPadding(dp(10), dp(7), dp(10), dp(7));
-        btn.setBackgroundDrawable(makeCardBackground(Color.argb(230, 15, 81, 50), Color.rgb(212, 175, 55)));
-        return btn;
-    }
-
-    private GradientDrawable makeCardBackground(int fillColor, int strokeColor) {
+    private GradientDrawable makeCardBg(int fillColor, int strokeColor) {
         GradientDrawable gd = new GradientDrawable();
         gd.setColor(fillColor);
         gd.setStroke(dp(1), strokeColor);
@@ -886,62 +800,5 @@ public final class MainActivity extends Activity implements
     private int dp(float value) {
         return Math.round(TypedValue.applyDimension(
                 TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()));
-    }
-
-    private static final class SensorModeAdapter extends BaseAdapter {
-        private final Context context;
-        private final String[] titles;
-        private final String[] descs;
-        private final int selectedIndex;
-
-        SensorModeAdapter(Context context, String[] titles, String[] descs, int selectedIndex) {
-            this.context = context;
-            this.titles = titles;
-            this.descs = descs;
-            this.selectedIndex = selectedIndex;
-        }
-
-        @Override
-        public int getCount() {
-            return titles.length;
-        }
-
-        @Override
-        public Object getItem(int position) {
-            return titles[position];
-        }
-
-        @Override
-        public long getItemId(int position) {
-            return position;
-        }
-
-        @Override
-        public View getView(int position, View convertView, ViewGroup parent) {
-            LinearLayout row = new LinearLayout(context);
-            row.setOrientation(LinearLayout.VERTICAL);
-            int pad = Math.round(TypedValue.applyDimension(
-                    TypedValue.COMPLEX_UNIT_DIP, 12f, context.getResources().getDisplayMetrics()));
-            row.setPadding(pad, pad, pad, pad);
-
-            TextView titleView = new TextView(context);
-            String prefix = (position == selectedIndex) ? "● " : "○ ";
-            titleView.setText(prefix + titles[position]);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
-            titleView.setTypeface(Typeface.DEFAULT_BOLD);
-            titleView.setTextColor(position == selectedIndex
-                    ? Color.rgb(212, 175, 55)
-                    : Color.WHITE);
-            row.addView(titleView);
-
-            TextView descView = new TextView(context);
-            descView.setText(descs[position]);
-            descView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
-            descView.setTextColor(Color.rgb(200, 210, 205));
-            descView.setPadding(0, pad / 3, 0, 0);
-            row.addView(descView);
-
-            return row;
-        }
     }
 }

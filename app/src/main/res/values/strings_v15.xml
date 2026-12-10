@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_dock">Araçlar</string>
+    <string name="tool_close">Kapat</string>
+    <string name="btn_settings">Ayarlar</string>
+    <string name="title_settings">Ayarlar</string>
+    <string name="title_diagnostics">Gizli Tanılama</string>
+
+    <string name="trust_title">Pusula kapalı başlıyor</string>
+    <string name="trust_body">Telefon pusulaları çoğu zaman yanıltıcıdır. Haritayı sokağınıza göre döndürerek kıbleyi bulabilirsiniz.</string>
+    <string name="trust_ok">Anladım</string>
+    <string name="trust_try">Pusulayı dene</string>
+    <string name="trust_test_title">Pusula testi</string>
+    <string name="trust_test_body">Telefonu düz tutun ve vücudunuzla birlikte 90° dönün. Pusula sayısı yaklaşık 90° değişti mi?</string>
+    <string name="trust_test_yes">Evet, değişti</string>
+    <string name="trust_test_no">Hayır, değişmedi</string>
+    <string name="trust_test_later">Şimdi değil</string>
+    <string name="trust_result_yes">Pusula güvenilir görünüyor. İsterseniz açabilirsiniz.</string>
+    <string name="trust_result_no">Pusula güvenilir görünmüyor. Harita moduyla devam etmeniz önerilir.</string>
+
+    <string name="compass_off_chip">Pusula kapalı</string>
+    <string name="compass_panel_title">Pusula</string>
+    <string name="compass_trust_off">Güvenmiyorum — harita ve sokak ile devam</string>
+    <string name="compass_trust_on">Güveniyorum — pusulayı kullan</string>
+    <string name="compass_off_note">Pusula kapalı. Haritayı sokağınıza göre döndürerek kıbleyi bulabilirsiniz.</string>
+    <string name="btn_open_compass">Pusulayı aç</string>
+    <string name="btn_how_to">Nasıl kullanılır?</string>
+    <string name="btn_compass_test">Pusula testi</string>
+
+    <string name="sensor_footer">Önce Otomatik. Sıçrama varsa Akıcı. Hiç hareket etmiyorsa Klasik.</string>
+    <string name="sensitivity_title">Hassasiyet</string>
+    <string name="sensitivity_fast">Hızlı</string>
+    <string name="sensitivity_balanced">Dengeli</string>
+    <string name="sensitivity_smooth">Sarsıntısız</string>
+    <string name="sensitivity_hint">Pusula titriyorsa Sarsıntısız; gecikme istemiyorsan Hızlı.</string>
+
+    <string name="health_unresponsive">Pusula dönüşünüze tepki vermiyor. Haritayla devam edebilirsiniz.</string>
+    <string name="health_unavailable">Bu cihazda pusula yok. Harita ve güneş yönüyle kıbleyi bulabilirsiniz.</string>
+    <string name="action_retry">Tekrar dene</string>
+    <string name="action_disable_compass">Pusulayı kapat</string>
+    <string name="status_pin_offscreen">İmleç ekran dışında — görmek için oka dokunun</string>
+
+    <string name="settings_section_view">Görünüm</string>
+    <string name="settings_section_compass">Pusula</string>
+    <string name="settings_section_location">Konum</string>
+    <string name="settings_section_map">Harita</string>
+    <string name="settings_section_about">Hakkında</string>
+    <string name="settings_size">Buton boyutu</string>
+    <string name="settings_small">Küçük</string>
+    <string name="settings_normal">Normal</string>
+    <string name="settings_large">Büyük</string>
+    <string name="settings_compact_hud">Kompakt üst kart</string>
+    <string name="settings_health_warnings">Sağlık uyarılarını göster</string>
+    <string name="settings_vibration">Hizalama titreşimi</string>
+    <string name="settings_default_lock">Konum kilidi varsayılanı</string>
+    <string name="settings_default_layer">Varsayılan katman</string>
+    <string name="settings_version">Sürüm: %1$s</string>
+    <string name="settings_license">Lisans: MIT · © OpenStreetMap</string>
+    <string name="settings_copy_diag">Destek için kopyala</string>
+    <string name="diag_copied">Tanılama bilgisi panoya kopyalandı</string>
+</resources>
