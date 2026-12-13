@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vezir Kıble — Gizlilik Politikası / Privacy Policy</title>
+  <style>
+    :root {
+      --bg: #0c1713;
+      --card: #13241e;
+      --gold: #d4af37;
+      --text: #eef4f1;
+      --muted: #c2d1ca;
+      --border: #234237;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+    .wrap {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    .nav {
+      margin-bottom: 20px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-size: 0.95rem;
+    }
+    a { color: var(--gold); }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px;
+      margin-bottom: 24px;
+    }
+    h1 { color: var(--gold); margin: 0 0 6px; font-size: 1.75rem; }
+    h2 { color: var(--gold); margin-top: 22px; font-size: 1.15rem; }
+    p, li { color: var(--muted); }
+    .meta { font-size: 0.9rem; color: #9db2a9; margin-bottom: 18px; }
+    code {
+      background: #0a120f;
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--gold);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="nav">
+      <a href="index.html">← Vezir Kıble</a>
+      <span><a href="#tr">Türkçe</a> · <a href="#en">English</a></span>
+    </div>
+
+    <section id="tr" class="card">
+      <h1>Gizlilik Politikası (Türkçe)</h1>
+      <div class="meta">Uygulama: <strong>Vezir Kıble</strong> (<code>com.vezir.kible</code>) · Son güncelleme: 13 Aralık 2026</div>
+
+      <p>Vezir Kıble, kullanıcı gizliliğini temel ilke olarak benimser. Uygulama herhangi bir reklam ağı, analitik servisi, izleme aracı (tracker) veya geliştiriciye ait uzak sunucu içermez.</p>
+
+      <h2>1. Toplanan ve İşlenen Veriler</h2>
+      <ul>
+        <li><strong>Konum Bilgisi (<code>ACCESS_FINE_LOCATION</code>, <code>ACCESS_COARSE_LOCATION</code>):</strong> Yalnızca uygulama ön plandayken (kullanım sırasında), cihazınızın Kabe'ye olan açısını ve mesafesini hesaplamak ile haritayı konumunuza ortalamak amacıyla <strong>sadece cihaz içinde</strong> anlık olarak işlenir. Konum verisi geliştirici sunucularına gönderilmez, uzaktan depolanmaz ve üçüncü taraflarla paylaşılmaz.</li>
+        <li><strong>Konum İzni Olmadan Kullanım:</strong> Konum izni vermeden de haritayı el ile sürükleyip konumunuzu seçerek kıble yönünü bulabilirsiniz.</li>
+        <li><strong>Cihaz İçi Tercihler:</strong> Seçtiğiniz harita katmanı, buton görünümü ve son harita konumu yalnızca cihazınızın yerel <code>SharedPreferences</code> alanında saklanır. Android bulut yedeklemesi (<code>allowBackup="false"</code>) devre dışıdır.</li>
+        <li><strong>Sensörler ve Titreşim (<code>VIBRATE</code>):</strong> Pusula, ivmeölçer ve jiroskop verileri yalnızca kıble yönünü ekranda göstermek için cihaz içinde işlenir; kaydedilmez veya dışarı aktarılmaz.</li>
+      </ul>
+
+      <h2>2. Üçüncü Taraf Harita Sunucuları (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>)</h2>
+      <p>Uygulama harita altlığını görüntüleyebilmek için yalnızca seçilen harita katmanının gerektirdiği kare (tile) görsellerini HTTPS üzerinden aşağıdaki açık harita sağlayıcılarından indirir:</p>
+      <ul>
+        <li>OpenStreetMap (<code>tile.openstreetmap.org</code>)</li>
+        <li>Esri World Imagery / Street / Topo / Gray (<code>server.arcgisonline.com</code>)</li>
+        <li>OpenTopoMap (<code>tile.opentopomap.org</code>)</li>
+      </ul>
+      <p>Bu görsel istekleri sırasında ilgili harita sunucuları standart HTTP bağlantı bilgilerini (IP adresi, istenen harita karesi koordinatları ve uygulama <code>User-Agent</code> bilgisi) kendi gizlilik politikaları kapsamında görebilir. İndirilen harita kareleri ağ kullanımını azaltmak için cihaz içinde önbelleğe alınır.</p>
+
+      <h2>3. Veri Paylaşımı, Hesap ve Reklam</h2>
+      <ul>
+        <li>Kullanıcı hesabı veya oturum açma gerekmez.</li>
+        <li>Reklam, profilleme veya üçüncü taraf veri satışı yapılmaz.</li>
+        <li>Arka plan konum izni (<code>ACCESS_BACKGROUND_LOCATION</code>) istenmez ve kullanılmaz.</li>
+      </ul>
+
+      <h2>4. Çocukların Gizliliği</h2>
+      <p>Vezir Kıble kişisel bilgi toplamaz ve 13 yaş altı çocuklardan bilinçli olarak hiçbir veri elde etmez.</p>
+
+      <h2>5. İletişim ve Değişiklikler</h2>
+      <p>Gizlilik politikası ile ilgili soru veya talepleriniz için GitHub deposu üzerinden iletişime geçebilirsiniz: <a href="https://github.com/devezir/vezir-kible/issues">github.com/devezir/vezir-kible/issues</a>.</p>
+    </section>
+
+    <section id="en" class="card">
+      <h1>Privacy Policy (English)</h1>
+      <div class="meta">Application: <strong>Vezir Kıble</strong> (<code>com.vezir.kible</code>) · Last updated: December 13, 2026</div>
+
+      <p>Vezir Kıble is built with privacy first. The application contains no ads, no analytics SDKs, no tracking libraries, and no developer-operated backend servers.</p>
+
+      <h2>1. Data We Access and How It Is Processed</h2>
+      <ul>
+        <li><strong>Location (<code>ACCESS_FINE_LOCATION</code>, <code>ACCESS_COARSE_LOCATION</code>):</strong> Accessed only while the app is in active foreground use to calculate the Qibla bearing and distance to the Kaaba and center the map. Location is processed <strong>strictly on-device</strong>, never sent to any developer server, never stored remotely, and never shared with third parties.</li>
+        <li><strong>Use Without Location Permission:</strong> You may decline location permission and manually pan the map to select your location.</li>
+        <li><strong>Local Preferences:</strong> Your map layer choice, UI preferences, and last map center are saved locally on your device via <code>SharedPreferences</code>. Android cloud backup is disabled (<code>allowBackup="false"</code>).</li>
+        <li><strong>Device Sensors &amp; Vibration (<code>VIBRATE</code>):</strong> Compass, accelerometer, and rotation-vector readings are processed solely on-device to render Qibla heading and alignment feedback.</li>
+      </ul>
+
+      <h2>2. Third-Party Map Tile Providers (<code>INTERNET</code>, <code>ACCESS_NETWORK_STATE</code>)</h2>
+      <p>To display map backgrounds, the app fetches raster map tiles over HTTPS from the selected map provider:</p>
+      <ul>
+        <li>OpenStreetMap (<code>tile.openstreetmap.org</code>)</li>
+        <li>Esri Map Services (<code>server.arcgisonline.com</code>)</li>
+        <li>OpenTopoMap (<code>tile.opentopomap.org</code>)</li>
+      </ul>
+      <p>When fetching map tiles, those servers receive standard HTTPS request metadata (such as your IP address, requested map tile coordinates, and app <code>User-Agent</code>) subject to their respective privacy policies. Tiles are cached locally on-device to minimize network requests.</p>
+
+      <h2>3. No Account, No Ads, No Data Sharing</h2>
+      <ul>
+        <li>No account registration is required.</li>
+        <li>We do not collect, sell, or share personal data with third parties.</li>
+        <li>Background location (<code>ACCESS_BACKGROUND_LOCATION</code>) is never requested or used.</li>
+      </ul>
+
+      <h2>4. Children's Privacy</h2>
+      <p>Vezir Kıble does not collect personal information and does not knowingly collect any data from children under 13.</p>
+
+      <h2>5. Contact &amp; Updates</h2>
+      <p>For privacy questions or support, please open an issue at <a href="https://github.com/devezir/vezir-kible/issues">github.com/devezir/vezir-kible/issues</a>.</p>
+    </section>
+  </div>
+</body>
+</html>

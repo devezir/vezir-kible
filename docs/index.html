@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vezir Kıble — Harita Tabanlı Kıble Bulucu</title>
+  <style>
+    :root {
+      --bg: #0c1713;
+      --card: #13241e;
+      --gold: #d4af37;
+      --text: #eef4f1;
+      --muted: #b8c7c0;
+      --border: #234237;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .wrap {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 40px 20px 64px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      color: var(--gold);
+      font-size: 2rem;
+    }
+    h2 {
+      color: var(--gold);
+      font-size: 1.2rem;
+      margin-top: 0;
+    }
+    p, li { color: var(--muted); }
+    a { color: var(--gold); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .btn {
+      display: inline-block;
+      margin: 8px 10px 0 0;
+      padding: 11px 18px;
+      border-radius: 10px;
+      background: var(--gold);
+      color: #0c1713;
+      font-weight: 700;
+    }
+    .btn-outline {
+      background: transparent;
+      color: var(--gold);
+      border: 1px solid var(--gold);
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Vezir Kıble</h1>
+      <p>Sıfır harici kütüphane, reklamsız, gizlilik odaklı ve harita tabanlı Android kıble bulma uygulaması.</p>
+      <a class="btn" href="privacy-policy.html">Gizlilik Politikası / Privacy Policy</a>
+      <a class="btn btn-outline" href="https://github.com/devezir/vezir-kible">GitHub Deposu</a>
+    </div>
+
+    <div class="card">
+      <h2>Neden Vezir Kıble?</h2>
+      <ul>
+        <li>Telefon pusulasına bağımlı kalmadan sokak haritası, uydu görüntüsü ve Güneş yönüyle kıbleyi doğrulama imkanı.</li>
+        <li>8 farklı harita katmanı (OpenStreetMap, Esri Uydu/Sokak/Topo, OpenTopoMap).</li>
+        <li>Reklam yok, analitik takip yok, hesap gerekmez, sıfır harici SDK.</li>
+        <li>9 dil desteği (Türkçe, İngilizce, Arapça, Almanca, Fransızca, Farsça, Urduca, Endonezce, Rusça).</li>
+      </ul>
+    </div>
+  </div>
+</body>
+</html>
